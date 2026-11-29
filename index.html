@@ -545,6 +545,40 @@ body.scr-diag .toast{bottom:76px}
   .fiche-actions{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 }
 
+/* Type de châssis : bouton unique + choix plein écran */
+.kindwrap{display:inline-flex;min-width:0}
+.kindbtn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:4px 12px;border:0;border-radius:10px;background:var(--navy);color:#fff;font:inherit;cursor:pointer;max-width:100%;min-width:0}
+.kindbtn small{font-size:10px;opacity:.8;font-weight:500}
+.kindbtn b{font-size:18px}
+.kindbtn span{font-size:13px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.kindbtn i{font-style:normal;font-size:13px}
+.kindfld{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 12px;border:2px solid var(--navy);border-radius:10px;background:#eef1fb;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kindfld b{min-width:44px;padding:6px 8px;border-radius:8px;background:var(--navy);color:#fff;text-align:center}
+.kindfld span{flex:1;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kindfld i{font-style:normal;font-size:12px;font-weight:700;color:var(--navy);white-space:nowrap}
+.kpick{position:fixed;inset:0;z-index:400;background:#fff;display:flex;flex-direction:column}
+.kp-head{display:flex;align-items:center;gap:12px;padding:12px;padding-top:calc(12px + env(safe-area-inset-top));background:var(--navy);color:#fff}
+.kp-head div{display:flex;flex-direction:column}.kp-head small{font-size:12px;opacity:.8}.kp-head b{font-size:18px}
+.kp-x{width:44px;height:44px;border-radius:10px;border:1px solid #ffffff55;background:transparent;color:#fff;font-size:18px;cursor:pointer}
+.kp-hint{margin:10px 14px 4px;font-size:12px;color:#5b6f84}
+.kp-list{flex:1;overflow:auto;padding:6px 12px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;max-width:640px;width:100%;margin:0 auto;box-sizing:border-box}
+.kp-list button{display:flex;align-items:center;gap:14px;min-height:60px;padding:0 14px;border:1px solid #d1dce6;border-radius:12px;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.kp-list button.on{border:2px solid var(--navy);background:#eef1fb}
+.kp-code{min-width:52px;padding:8px 6px;border-radius:9px;background:#eef2f8;color:var(--navy);font-weight:700;text-align:center}
+.kp-list button.on .kp-code{background:var(--navy);color:#fff}
+.kp-lbl{flex:1;font-size:16px;font-weight:500}.kp-ok{font-size:18px;font-weight:700;color:var(--navy)}
+/* Téléphone : la fiche s'ouvre en plein écran */
+@media(max-width:699px){
+  body:not(.docked) .drawer{top:0;height:100dvh;max-height:none;border-radius:0}
+  body.drawer-open.sheet-tall:not(.docked) .drawer{height:100dvh}
+  body.drawer-open:not(.docked):not(.focus) #screen-diag.on{padding-bottom:0}
+  .sheet-grip{display:none}
+  .drawer-head{padding-top:calc(8px + env(safe-area-inset-top))}
+  .dtool .kindwrap{flex:1 1 150px}
+  .dtool .kindbtn{width:100%;justify-content:flex-start}
+  .dtool .kindbtn span{flex:1;text-align:left}
+}
+
 .company-logo{height:40px;width:auto;max-width:140px;object-fit:contain;background:#fff;border-radius:8px;padding:5px 9px;flex:none;margin-left:auto}
 .company-logo+.savestate{margin-left:0}
 .sigfoot{display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -587,7 +621,7 @@ body.scr-diag .toast{bottom:76px}
   <div class="dtool" id="dtool">
     <div class="lvstep"><button type="button" id="lvDown" title="Niveau inférieur" aria-label="Niveau inférieur">▼</button><select id="dLevel" aria-label="Niveau"></select><button type="button" id="lvUp" title="Niveau supérieur" aria-label="Niveau supérieur">▲</button></div>
     <select id="dFace" class="tsel" aria-label="Façade"></select>
-    <div class="seg" id="dKind" role="group" aria-label="Type de pastille"></div>
+    <div id="dKind" class="kindwrap"></div>
     <div class="seg" id="dView" role="group" aria-label="Vue affichée"><button type="button" data-view="plan" aria-label="Plan">▦<span> Plan</span></button><button type="button" data-view="elev" aria-label="Façade">▤<span> Façade</span></button><button type="button" data-view="both" aria-label="Les deux">◫<span> Les deux</span></button></div>
     <span class="sp"></span>
     <button type="button" class="btn sm" id="dListBtn" title="Liste des pastilles">☷<span> Liste</span> <em id="dListCount">0</em></button>
@@ -850,7 +884,7 @@ body.scr-diag .toast{bottom:76px}
     <div class="seg" id="drTabs"><button type="button" data-dtab="fiche">Fiche</button><button type="button" data-dtab="list">Liste <em id="drCount">0</em></button></div>
     <span class="sp"></span>
     <button type="button" class="btn sm ghost sheet-grip" id="drTall" aria-label="Agrandir ou réduire le volet">⤢</button>
-    <button type="button" class="btn sm ghost" id="drClose" aria-label="Fermer">✕ Fermer</button>
+    <button type="button" class="btn sm ghost" id="drClose" aria-label="Retour au plan">← Retour au plan</button>
   </div>
   <div class="drawer-body" id="drBody">
     <div id="ficheView"></div>
@@ -925,6 +959,19 @@ const sevCls = s => (s === '?' || !s ? 'Q' : s);
 const sevText = s => (s === '?' || !s ? 'À évaluer' : `${s} — ${SEV_NAMES[s]}`);
 const STATUSES = ['À traiter', 'En cours', 'Traité', 'À surveiller'];
 const DEFAULT_KINDS = ['OB', 'OA', 'AU'];
+const KIND_LABELS = { OBS: 'Autre élément', OB: 'Oscillo-battant', OA: 'Ouvrant à l’anglaise', OF: 'Ouvrant à la française', OP: 'Ouvrant pompier', FX: 'Châssis fixe', PAC: 'Porte en acier', PAL: 'Porte en aluminium', AU: 'Autre', OC: 'Ouvrant coulissant', FR: 'Fenêtre' };
+const kindLabel = k => KIND_LABELS[k] || '';
+function openKindPicker(current, onPick, sub) {
+  const old = document.getElementById('kpick'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'kpick'; el.className = 'kpick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  const kinds = [...new Set([...st.settings.kinds, current].filter(Boolean))];
+  el.innerHTML = `<div class="kp-head"><button type="button" class="kp-x" data-kx aria-label="Fermer">✕</button><div><small>${esc(sub || 'Pastille à poser')}</small><b>Choisir le type de châssis</b></div></div><p class="kp-hint">Touchez un type : la liste se ferme.</p><div class="kp-list">${kinds.map(k => `<button type="button" data-kp="${esc(k)}" class="${k === current ? 'on' : ''}"><span class="kp-code">${esc(k)}</span><span class="kp-lbl">${esc(kindLabel(k) || 'Type ' + k)}</span><span class="kp-ok">${k === current ? '✓' : ''}</span></button>`).join('')}</div>`;
+  const close = () => { el.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  el.onclick = e => { if (e.target.closest('[data-kx]')) return close(); const b = e.target.closest('[data-kp]'); if (b) { close(); onPick(b.dataset.kp); } };
+  document.addEventListener('keydown', onKey, true);
+  document.body.appendChild(el);
+}
 const DEFAULT_FACADES = [{ code: 'S', label: 'Sud' }, { code: 'N', label: 'Nord' }, { code: 'E', label: 'Est' }, { code: 'O', label: 'Ouest' }];
 const DEFAULT_SEV_DESC = {
   A: 'Désordre mineur, à surveiller lors de l’entretien courant.',
@@ -1035,6 +1082,8 @@ function normalizeObs(o, d) {
     ds.photoIds = Array.isArray(ds.photoIds) ? ds.photoIds.filter(Boolean).map(String) : [];
     ds.captions = ds.captions && typeof ds.captions === 'object' ? ds.captions : {};
   }
+  const g = o.general && typeof o.general === 'object' ? o.general : {};
+  o.general = { id: 'GEN', photoIds: Array.isArray(g.photoIds) ? g.photoIds.filter(Boolean).map(String) : [], captions: g.captions && typeof g.captions === 'object' ? g.captions : {} };
   o.plan = validPt(o.plan); o.elev = validPt(o.elev);
   if (!o.src || typeof o.src !== 'object') o.src = { plan: o.plan ? 'manual' : 'none', elev: o.elev ? (o.approx ? 'auto' : 'manual') : 'none' };
   if (!o.plan) o.src.plan = 'none'; if (!o.elev) o.src.elev = 'none';
@@ -1093,7 +1142,16 @@ function renameCatalogGroup(from, to) {
   for (const t of catalogAll()) if (t.group === from) setCatalogItem(t.id, { group: to });
 }
 function sevOf(o) { let s = '?'; for (const d of o.disorders || []) if ((SEV_RANK[d.severity] || 0) > SEV_RANK[s]) s = d.severity; return s; }
-const photoCount = o => (o.disorders || []).reduce((n, d) => n + (d.photoIds || []).length, 0);
+const photoGroups = o => [...(o.disorders || []), ...(o.general ? [o.general] : [])];
+const photoCount = o => photoGroups(o).reduce((n, d) => n + (d.photoIds || []).length, 0);
+const ensureGen = o => (o.general && Array.isArray(o.general.photoIds) ? o.general : (o.general = { id: 'GEN', photoIds: [], captions: {} }));
+const findD = (o, did) => o ? (o.disorders.find(x => x.id === did) || (did === 'GEN' ? ensureGen(o) : null)) : null;
+const groupLabel = (o, d) => d === o.general ? 'Observation générale' : typeOf(d.typeId).label;
+function genPhotosHTML(o) {
+  const g = o.general || { photoIds: [], captions: {} };
+  const photos = g.photoIds.map((pid, j) => `<figure class="ph" data-act="open-photo" data-did="GEN" data-pid="${esc(pid)}"><img data-ph="${esc(pid)}" alt="Photo ${j + 1}"><button type="button" data-act="rm-photo" data-did="GEN" data-pid="${esc(pid)}" title="Supprimer la photo" aria-label="Supprimer la photo">×</button><figcaption>${esc((g.captions && g.captions[pid]) || 'Photo ' + (j + 1))}</figcaption></figure>`).join('');
+  return `<label>Photos de l’observation générale <em class="tiny">(${g.photoIds.length})</em></label>${photos ? `<div class="ph-grid">${photos}</div>` : ''}<div class="ph-actions"><button type="button" class="btn sm" data-act="shoot" data-did="GEN">📷 Prendre une photo</button><button type="button" class="btn sm" data-act="gallery" data-did="GEN">🖼 Galerie</button></div>`;
+}
 const disorderCount = o => (o.disorders || []).length;
 function addCustomCategory(label, group) {
   label = String(label || '').trim().replace(/\s+/g, ' ');
@@ -1661,7 +1719,7 @@ function initDiag() {
   $('lvDown').onclick = () => stepLevel(-1); $('fLvDown').onclick = () => stepLevel(-1);
   $('dFace').onchange = e => setFace(e.target.value);
   $('fFace').onchange = e => setFace(e.target.value);
-  $('dKind').onclick = e => { const b = e.target.closest('[data-kind]'); if (b) { ui.kind = b.dataset.kind; saveUI(); renderKindSeg(); syncPlacing(true); } };
+  $('dKind').onclick = e => { if (!e.target.closest('[data-kpick]')) return; openKindPicker(curKind(), k => { ui.kind = k; saveUI(); renderKindSeg(); syncPlacing(true); }); };
   $('dView').onclick = e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); };
   $('fView').onclick = e => { const b = e.target.closest('[data-fview]'); if (b) { D.focusView = b.dataset.fview; D.active = D.focusView; renderDiag(); } };
   $('dListBtn').onclick = () => openDrawer('list');
@@ -1702,7 +1760,7 @@ function fillFaceSelect(sel, value) {
   if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
   sel.value = value;
 }
-function renderKindSeg() { $('dKind').innerHTML = st.settings.kinds.map(k => `<button type="button" data-kind="${esc(k)}" class="${k === curKind() ? 'on' : ''}">${esc(k)}</button>`).join(''); }
+function renderKindSeg() { const k = curKind(); $('dKind').innerHTML = `<button type="button" class="kindbtn" data-kpick aria-label="Type de pastille : ${esc(k)}, toucher pour changer"><small>Type</small><b>${esc(k)}</b><span>${esc(kindLabel(k))}</span><i>▾</i></button>`; }
 
 function renderDiag() {
   if (!D.plan) return;
@@ -1868,7 +1926,7 @@ async function deleteObservation(id, silent) {
   st.observations = st.observations.filter(x => x.id !== id);
   if (selectedId === id) selectedId = null;
   save(); renderPins(); renderFiche(); dataChanged();
-  for (const d of o.disorders || []) for (const pid of d.photoIds || []) await deletePhoto(pid);
+  for (const d of photoGroups(o)) for (const pid of d.photoIds || []) await deletePhoto(pid);
   if (!silent) toast(`Pastille ${o.code} supprimée.`);
 }
 function setFocus(on) {
@@ -1986,10 +2044,10 @@ function ficheHTML(o) {
   const cgOpts = ['Personnalisé', ...groups.filter(g => g !== 'Personnalisé')].map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('') + '<option value="__new">+ Nouvelle rubrique…</option>';
   const statuses = STATUSES.includes(o.status) ? STATUSES : [...STATUSES, o.status];
   return `<div class="fhead"><span class="fpin s${sevCls(s)}" id="fhPin">${esc(pinLabel(o))}</span><div class="fh-main"><div class="fh-code" id="fhCode">${esc(o.code)}</div><div class="fh-sub" id="fhSub">${esc(levelName(o.level))} — ${esc(faceName(o.facade))} — type ${esc(o.kind)}</div></div><span class="fh-sev s${sevCls(s)}" id="fhSev">${esc(sevText(s))}</span></div>
-  <div class="fquick"><button type="button" class="btn sm" data-act="locate">📍 Localiser</button><span class="tiny" id="fhCount">${disorderCount(o)} désordre(s) · ${photoCount(o)} photo(s)</span><label>Statut <select data-f="status">${statuses.map(x => `<option${o.status === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
+  <div class="fquick"><button type="button" class="btn sm" data-act="locate">📍 Voir sur le plan</button><span class="tiny" id="fhCount">${disorderCount(o)} désordre(s) · ${photoCount(o)} photo(s)</span><label>Statut <select data-f="status">${statuses.map(x => `<option${o.status === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
   <details class="blk" data-blk="loc"${FE.blk.loc ? ' open' : ''}><summary><span>Localisation et codification</span><span class="cnt" id="locCode">${esc(o.code)}</span></summary><div class="blk-body">
     <div class="grid2"><div class="fld"><label>Façade</label><select data-f="facade">${faceOptions(o.facade)}</select></div><div class="fld"><label>Niveau</label><select data-f="level">${levelOptions(o.level)}</select></div></div>
-    <div class="grid2"><div class="fld"><label>Type de pastille</label><select data-f="kind">${kindOptions(o.kind)}</select></div><div class="fld"><label>Numéro</label><input data-f="num" inputmode="numeric" autocomplete="off" value="${esc(o.num)}"></div></div>
+    <div class="grid2"><div class="fld"><label>Type de châssis</label><select data-f="kind" hidden>${kindOptions(o.kind)}</select><button type="button" class="kindfld" data-act="pick-kind"><b>${esc(o.kind)}</b><span>${esc(kindLabel(o.kind) || 'Type ' + o.kind)}</span><i>Changer ▸</i></button></div><div class="fld"><label>Numéro</label><input data-f="num" inputmode="numeric" autocomplete="off" value="${esc(o.num)}"></div></div>
     <div class="codebox"><span class="tiny">Code complet — unique dans le projet</span><b id="codePreview">${esc(o.code)}</b></div>
     <label class="chk"><input type="checkbox" data-f="customCode"${o.customCode ? ' checked' : ''}> Saisir un code personnalisé</label>
     <div class="fld${o.customCode ? '' : ' hide'}" id="customCodeFld"><input data-f="code" value="${esc(o.code)}" autocomplete="off" spellcheck="false" aria-label="Code personnalisé"></div>
@@ -2009,6 +2067,7 @@ function ficheHTML(o) {
   </div></details>
   <details class="blk" data-blk="reco"${FE.blk.reco ? ' open' : ''}><summary><span>Observation générale et préconisation</span></summary><div class="blk-body">
     <div class="fld"><label>Observation générale (facultative)</label><textarea data-f="description" rows="3">${esc(o.description)}</textarea></div>
+    <div class="fld" id="genPhotos">${genPhotosHTML(o)}</div>
     <div class="fld"><label>Préconisation</label><textarea data-f="recommendation" rows="3" placeholder="Travaux ou investigations recommandés">${esc(o.recommendation)}</textarea></div>
   </div></details>
   <div class="fiche-actions"><button type="button" class="btn pri" data-act="done">✓ Terminé</button><button type="button" class="btn warn" data-act="delete">Supprimer la pastille</button></div>
@@ -2050,6 +2109,7 @@ function updateFicheHeader(o) {
 function isDouble(o, d) { return o.disorders.findIndex(x => x.typeId === d.typeId) !== o.disorders.indexOf(d) || !catalogAll().some(t => t.id === d.typeId); }
 function refreshDisorderLine(o, d) {
   if (FE.lastId !== o.id) return;
+  if (d === o.general) { const gp = $('genPhotos'); if (gp) { gp.innerHTML = genPhotosHTML(o); hydratePhotos(gp); } return; }
   const el = $('ficheView').querySelector(`.dl[data-did="${CSS.escape(d.id)}"]`); if (!el) return;
   el.outerHTML = dLineHTML(typeOf(d.typeId), d, isDouble(o, d));
   hydratePhotos($('ficheView').querySelector(`.dl[data-did="${CSS.escape(d.id)}"]`));
@@ -2143,8 +2203,9 @@ function bindFiche() {
     const act = b.dataset.act;
     if (act === 'show-list') { setDrawerTab('list'); return; }
     const o = obsById(selectedId); if (!o) return;
-    const d = b.dataset.did ? o.disorders.find(x => x.id === b.dataset.did) : null;
+    const d = b.dataset.did ? findD(o, b.dataset.did) : null;
     switch (act) {
+      case 'pick-kind': { const sel = $('ficheView').querySelector('select[data-f="kind"]'); openKindPicker(o.kind, k => { if (!sel || k === o.kind) return; sel.value = k; sel.dispatchEvent(new Event('change', { bubbles: true })); }, o.code); break; }
       case 'locate': gotoObs(o.id, { openFiche: isDocked(), zoom: 2.6 }); break;
       case 'done': if (isDocked()) { selectedId = null; renderFiche(); renderPins(); } else closeDrawer(); break;
       case 'delete':
@@ -2196,7 +2257,7 @@ function bindFiche() {
   $('repInput').onchange = e => onPhotoFiles(e.target.files);
   $('lightbox').addEventListener('click', e => { const b = e.target.closest('[data-lb]'); if (b) lbAction(b.dataset.lb); });
   $('lbCaption').addEventListener('input', e => {
-    const o = obsById(LB.obsId), d = o && o.disorders.find(x => x.id === LB.did); if (!d) return;
+    const o = obsById(LB.obsId), d = findD(o, LB.did); if (!d) return;
     const pid = d.photoIds[LB.i]; d.captions = d.captions || {};
     if (e.target.value.trim()) d.captions[pid] = e.target.value; else delete d.captions[pid];
     save();
@@ -2232,7 +2293,7 @@ function pickPhoto(kind, target) {
 async function onPhotoFiles(files) {
   const t = photoTarget; photoTarget = null;
   const list = [...(files || [])]; if (!t || !list.length) return;
-  const o = obsById(t.obsId), d = o && o.disorders.find(x => x.id === t.did);
+  const o = obsById(t.obsId), d = findD(o, t.did);
   if (!d) { toast('Désordre introuvable : photo non ajoutée.'); return; }
   toast(list.length > 1 ? `Compression de ${list.length} photos…` : 'Compression de la photo…');
   let n = 0;
@@ -2251,29 +2312,29 @@ async function onPhotoFiles(files) {
   }
   save(); refreshDisorderLine(o, d); updateFicheHeader(o); dataChanged();
   if (t.replaceId && LB.open) showLB();
-  if (n) toast(t.replaceId ? 'Photo remplacée.' : `${n} photo(s) ajoutée(s) au désordre.`);
+  if (n) toast(t.replaceId ? 'Photo remplacée.' : `${n} photo(s) ajoutée(s)${d === o.general ? ' à l’observation générale' : ' au désordre'}.`);
 }
 async function openLightbox(obsId, did, pid) {
-  const o = obsById(obsId), d = o && o.disorders.find(x => x.id === did); if (!d) return;
+  const o = obsById(obsId), d = findD(o, did); if (!d) return;
   Object.assign(LB, { open: true, obsId, did, i: Math.max(0, d.photoIds.indexOf(pid)) });
   $('lightbox').hidden = false; await showLB();
 }
 async function showLB() {
-  const o = obsById(LB.obsId), d = o && o.disorders.find(x => x.id === LB.did);
+  const o = obsById(LB.obsId), d = findD(o, LB.did);
   if (!d || !d.photoIds.length) { closeLB(); return; }
   LB.i = clamp(LB.i, 0, d.photoIds.length - 1);
   const pid = d.photoIds[LB.i];
-  $('lbTitle').textContent = `${o.code} · ${typeOf(d.typeId).label} · photo ${LB.i + 1}/${d.photoIds.length}`;
+  $('lbTitle').textContent = `${o.code} · ${groupLabel(o, d)} · photo ${LB.i + 1}/${d.photoIds.length}`;
   $('lbImg').src = (await photoURL(pid, 'full')) || '';
   $('lbCaption').value = (d.captions && d.captions[pid]) || '';
 }
 function closeLB() {
   if (!LB.open) return;
   LB.open = false; $('lightbox').hidden = true; $('lbImg').removeAttribute('src');
-  const o = obsById(LB.obsId), d = o && o.disorders.find(x => x.id === LB.did); if (d) refreshDisorderLine(o, d);
+  const o = obsById(LB.obsId), d = findD(o, LB.did); if (d) refreshDisorderLine(o, d);
 }
 async function lbAction(a) {
-  const o = obsById(LB.obsId), d = o && o.disorders.find(x => x.id === LB.did);
+  const o = obsById(LB.obsId), d = findD(o, LB.did);
   if (a === 'close' || !d) { closeLB(); return; }
   const pid = d.photoIds[LB.i];
   if (a === 'prev') { LB.i = (LB.i - 1 + d.photoIds.length) % d.photoIds.length; showLB(); }
@@ -3188,9 +3249,11 @@ async function ficheHTMLReport(o, opts) {
     if (opts.photos) for (const [j, pid] of d.photoIds.entries()) { const u = await photoURL(pid, 'full'); photos += `<figure>${u ? `<img src="${u}" alt="">` : '<p class="muted">Photo indisponible</p>'}<figcaption>${esc(o.code)} · D${i + 1} · P${j + 1}${d.captions && d.captions[pid] ? ' — ' + esc(d.captions[pid]) : ''}</figcaption></figure>`; }
     dis += `<div class="rdis"><div class="rdis-h"><b>${i + 1}. ${esc(typeOf(d.typeId).label)}</b><small>${esc(typeOf(d.typeId).group)}</small><span class="rsev s${sevCls(d.severity)}">${esc(sevText(d.severity))}</span></div>${d.comment ? `<p>${esc(d.comment)}</p>` : '<p class="muted">Pas de commentaire spécifique.</p>'}${photos ? `<div class="rph">${photos}</div>` : ''}</div>`;
   }
+  let genPh = '';
+  if (opts.photos && o.general) for (const [j, pid] of o.general.photoIds.entries()) { const u = await photoURL(pid, 'full'); genPh += `<figure>${u ? `<img src="${u}" alt="">` : '<p class="muted">Photo indisponible</p>'}<figcaption>${esc(o.code)} · Observation générale · P${j + 1}${o.general.captions && o.general.captions[pid] ? ' — ' + esc(o.general.captions[pid]) : ''}</figcaption></figure>`; }
   return `<section class="r-fiche"><div class="rf-head"><span class="rpin inl s${sevCls(s)}" style="min-width:9mm;height:9mm;font-size:3.6mm">${esc(pinLabel(o))}</span><div><h2>${esc(o.code)}</h2><div class="rf-sub">Façade ${esc(faceName(o.facade))} (${esc(o.facade)}) · niveau ${esc(levelName(o.level))} · type ${esc(o.kind)} · statut : ${esc(o.status)}</div></div><span class="rsev s${sevCls(s)}">${esc(sevText(s))}</span></div>
   ${opts.extracts ? `<div class="rf-loc">${extractHTML(o, 'plan')}${extractHTML(o, 'elev')}</div>` : ''}
-  ${o.description ? `<p><b>Observation générale :</b> ${esc(o.description)}</p>` : ''}
+  ${o.description ? `<p><b>Observation générale :</b> ${esc(o.description)}</p>` : ''}${genPh ? `<div class="rph">${genPh}</div>` : ''}
   <h3>Désordres constatés (${o.disorders.length})</h3>${dis || '<p class="muted">Aucun désordre renseigné.</p>'}
   <div class="rreco"><b>Préconisation :</b> ${esc(o.recommendation || 'À définir après analyse technique.')}</div></section>`;
 }
@@ -3279,6 +3342,7 @@ function installPageStyle(sheet) {
 const safeName = s => String(s || 'fichier').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_').replace(/_+/g, '_').slice(0, 80);
 async function download(blob, name) { const url = await blobURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => revokeURL(url), 4000); }
 const projFile = ext => safeName(st.project || 'mon-diagnostic') + '_' + todayISO() + ext;
+function genPhotoFileName(o, pj) { return `${safeName(o.code)}_G_P${pj + 1}.jpg`; }
 function photoFileName(o, di, pj) { return `${safeName(o.code)}_D${di + 1}_P${pj + 1}.jpg`; }
 
 /* ---------- ZIP (stockage sans compression) ---------- */
@@ -3346,6 +3410,7 @@ async function exportXlsx() {
     [{ v: 'Type de désordre', s: XS.head }, ...SEV_ORDER_DESC.map(k => ({ v: k, s: XS.head })), { v: 'Total', s: XS.head }], ...[...a.byType.entries()].sort((x, y) => sumCounts(y[1]) - sumCounts(x[1])).map(([id, c]) => [{ v: typeOf(id).label, s: XS.cell }, ...SEV_ORDER_DESC.map(k => ({ v: c[k], s: XS.num })), { v: sumCounts(c), s: XS.num }])];
   const ph = [['Fichier photo', 'Repère', 'N° désordre', 'Désordre', 'Gravité', 'Légende']];
   for (const o of list) o.disorders.forEach((d, i) => d.photoIds.forEach((pid, j) => ph.push([photoFileName(o, i, j), o.code, i + 1, typeOf(d.typeId).label, { v: d.severity, s: XS[d.severity] }, (d.captions && d.captions[pid]) || ''])));
+  for (const o of list) ((o.general && o.general.photoIds) || []).forEach((pid, j) => ph.push([genPhotoFileName(o, j), o.code, '', 'Observation générale', '', (o.general.captions && o.general.captions[pid]) || '']));
   const sheets = [
     ['Registre', sheetXML(reg, { widths: [16, 7, 16, 8, 12, 8, 8, 34, 22, 8, 14, 36, 8, 30, 30, 30, 12, 8, 8, 9, 9] })],
     ['Pastilles', sheetXML(past, { widths: [16, 18, 8, 7, 10, 10, 9, 12, 40, 30, 30, 12, 14] })],
@@ -3377,6 +3442,10 @@ async function exportPhotosZip() {
   for (const o of st.observations) for (const [i, d] of o.disorders.entries()) for (const [j, pid] of d.photoIds.entries()) {
     const b = await photoBlob(await photoRow(pid), 'full'); if (!b) continue;
     const name = photoFileName(o, i, j); entries.push([name, b]); index.push([name, o.code, typeOf(d.typeId).label, d.severity, (d.captions && d.captions[pid]) || '']);
+  }
+  for (const o of st.observations) for (const [j, pid] of ((o.general && o.general.photoIds) || []).entries()) {
+    const b = await photoBlob(await photoRow(pid), 'full'); if (!b) continue;
+    const name = genPhotoFileName(o, j); entries.push([name, b]); index.push([name, o.code, 'Observation générale', '', (o.general.captions && o.general.captions[pid]) || '']);
   }
   if (!entries.length) { toast('Aucune photo dans le dossier.'); return; }
   entries.push(['index_photos.csv', '﻿' + index.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n')]);
@@ -3435,7 +3504,7 @@ async function exportJSON() {
   const parts = [JSON.stringify(core).slice(0, -1)];
   const docPart = async which => { const out = []; for (const [k, d] of Object.entries(st.docs[which])) { try { const b = await (await fetch(d.url)).blob(); out.push(JSON.stringify(k) + ':' + JSON.stringify({ name: d.name, page: d.page, w: d.w, h: d.h, rendered: await blobToDataURL(b) })); } catch (e) { /* document illisible */ } } return out.join(','); };
   parts.push(',"docs":{"plan":{' + await docPart('plan') + '},"elev":{' + await docPart('elev') + '}}');
-  const ids = [...new Set(st.observations.flatMap(o => o.disorders.flatMap(d => d.photoIds)))]; const ph = []; let n = 0;
+  const ids = [...new Set(st.observations.flatMap(o => photoGroups(o).flatMap(d => d.photoIds)))]; const ph = []; let n = 0;
   for (const id of ids) { const row = await photoRow(id); if (!row) continue; const dataUrl = row.dataUrl || (row.blob ? await blobToDataURL(row.blob) : null); if (!dataUrl) continue; ph.push(JSON.stringify(id) + ':' + JSON.stringify({ id, obsId: row.obsId, disorderId: row.disorderId, name: row.name, createdAt: row.createdAt, dataUrl })); n++; }
   parts.push(',"photoAssets":{' + ph.join(',') + '}}');
   download(new Blob(parts, { type: 'application/json' }), projFile('_sauvegarde.json'));
@@ -3778,7 +3847,7 @@ async function makeThumb(blob) {
 async function syncPhotos() {
   const files = await dList(`'${qs1(sy.photosId)}' in parents and trashed=false`);
   const remote = new Map(files.map(f => [f.name.replace(/\.jpg$/, ''), f]));
-  const need = new Set(); for (const o of st.observations) for (const d of o.disorders || []) for (const p of d.photoIds || []) need.add(p);
+  const need = new Set(); for (const o of st.observations) for (const d of photoGroups(o)) for (const p of d.photoIds || []) need.add(p);
   const local = new Set(await idbKeys('photos')); let got = 0;
   for (const pid of need) {
     if (local.has(pid) && !remote.has(pid)) {
