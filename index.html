@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1b2661">
 <title>Mon Diagnostic</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2210%22%20fill%3D%22%23273583%22%2F%3E%3Cpath%20d%3D%22M16.5%2051.5V12.5H31a19.5%2019.5%200%200%201%200%2039z%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%227%22%20stroke-linejoin%3D%22miter%22%2F%3E%3Cpath%20d%3D%22M33%2045.5C28%2040.5%2024%2035%2024%2029.5a9%209%200%200%201%2018%200c0%205.500-4%2011-9%2016z%22%20fill%3D%22%23f4d055%22%2F%3E%3Ccircle%20cx%3D%2233%22%20cy%3D%2229.5%22%20r%3D%223.4%22%20fill%3D%22%23273583%22%2F%3E%3C%2Fsvg%3E">
@@ -66,7 +66,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #79b4d6;outline-offset
 @media (pointer:coarse){.seg button{min-height:38px}}
 
 /* ---------- structure ---------- */
-.app{display:flex;flex-direction:column;min-height:100dvh}
+.app{display:flex;flex-direction:column;min-height:calc(var(--vh,1vh)*100)}
 .appbar{position:sticky;top:0;z-index:40;height:var(--bar);display:flex;align-items:center;gap:10px;padding:0 12px;background:linear-gradient(90deg,#1b2661,#273583);color:#fff;box-shadow:0 2px 10px #0a172a33}
 .brand{display:flex;align-items:center;gap:9px;min-width:0;flex:none}
 .brand-mark{width:34px;height:34px;border-radius:9px;flex:none;display:block}
@@ -113,9 +113,9 @@ body.docked .workspace{grid-template-columns:minmax(0,1fr) var(--drawer)}
 
 /* ---------- Diagnostic ---------- */
 body.scr-diag{overflow:hidden}
-body.scr-diag .app{height:100dvh;min-height:0}
+body.scr-diag .app{height:calc(var(--vh,1vh)*100);min-height:0}
 body.scr-diag .sigfoot{display:none}
-#screen-diag.on{display:flex;flex-direction:column;height:calc(100dvh - var(--bar));min-height:0}
+#screen-diag.on{display:flex;flex-direction:column;height:calc(var(--vh,1vh)*100 - var(--bar) - var(--nav,0px));min-height:0}
 .dtool{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;background:#fff;border-bottom:1px solid var(--line);flex:none}
 .lvstep{display:flex;align-items:center;gap:3px}
 .lvstep button{width:34px;height:34px;border:1px solid #c9d5e0;background:#fff;border-radius:8px;font-weight:800;color:#273583;font-size:12px;padding:0}
@@ -211,7 +211,7 @@ body.focus .vopts{top:62px}
 .drawer{background:#fbfcfe;display:flex;flex-direction:column;min-height:0;min-width:0}
 body:not(.docked) .drawer{position:fixed;top:0;right:0;bottom:0;width:min(var(--drawer),100vw);z-index:120;transform:translateX(104%);transition:transform .2s ease;box-shadow:-12px 0 32px #0f223a33;visibility:hidden}
 body.drawer-open:not(.docked) .drawer{transform:none;visibility:visible}
-body.docked .drawer{position:relative;height:calc(100dvh - var(--bar));border-left:1px solid var(--line)}
+body.docked .drawer{position:relative;height:calc(var(--vh,1vh)*100 - var(--bar));border-left:1px solid var(--line)}
 body.docked #drClose{display:none}
 .scrim{position:fixed;inset:0;background:#0d1d3044;z-index:110;display:none}
 @media(min-width:700px){body.drawer-open:not(.docked) .scrim{display:block}}
@@ -385,7 +385,7 @@ svg.chart [data-tip]:hover{opacity:.82}
 
 /* ---------- Modale, visionneuse, toast ---------- */
 .modal{position:fixed;inset:0;z-index:200;background:#0b1a2c88;display:flex;align-items:center;justify-content:center;padding:14px}
-.modal .box{background:#fff;border-radius:14px;width:min(860px,100%);max-height:calc(100dvh - 28px);display:flex;flex-direction:column;box-shadow:0 20px 60px #0007}
+.modal .box{background:#fff;border-radius:14px;width:min(860px,100%);max-height:calc(var(--vh,1vh)*100 - 28px);display:flex;flex-direction:column;box-shadow:0 20px 60px #0007}
 .modal .mhead{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
 .modal .mhead h2{font-size:16px;margin:0;flex:1}
 .modal .mbody{padding:14px 16px;overflow:auto;flex:1}
@@ -530,10 +530,10 @@ body.scr-diag .toast{bottom:76px}
   .tsel{max-width:104px}
   .ftools{top:8px}
   .vhint{display:none}
-  body:not(.docked) .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;height:var(--sheet,58dvh);max-height:92dvh;border-radius:16px 16px 0 0;transform:translateY(104%);box-shadow:0 -10px 30px #0f223a40}
+  body:not(.docked) .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;height:var(--sheet,calc(var(--vh,1vh)*58));max-height:calc(var(--vh,1vh)*92);border-radius:16px 16px 0 0;transform:translateY(104%);box-shadow:0 -10px 30px #0f223a40}
   body.drawer-open:not(.docked) .drawer{transform:none}
-  body.drawer-open.sheet-tall:not(.docked) .drawer{height:90dvh}
-  body.drawer-open:not(.docked):not(.focus) #screen-diag.on{padding-bottom:var(--sheet,58dvh)}
+  body.drawer-open.sheet-tall:not(.docked) .drawer{height:calc(var(--vh,1vh)*90)}
+  body.drawer-open:not(.docked):not(.focus) #screen-diag.on{padding-bottom:var(--sheet,calc(var(--vh,1vh)*58))}
   body.drawer-open.sheet-tall:not(.docked):not(.focus) #screen-diag.on{padding-bottom:0}
   body.drawer-open:not(.docked) .scrim{display:none}
   .sheet-grip{display:inline-flex}
@@ -569,8 +569,8 @@ body.scr-diag .toast{bottom:76px}
 .kp-lbl{flex:1;font-size:16px;font-weight:500}.kp-ok{font-size:18px;font-weight:700;color:var(--navy)}
 /* Téléphone : la fiche s'ouvre en plein écran */
 @media(max-width:699px){
-  body:not(.docked) .drawer{top:0;height:100dvh;max-height:none;border-radius:0}
-  body.drawer-open.sheet-tall:not(.docked) .drawer{height:100dvh}
+  body:not(.docked) .drawer{top:0;height:calc(var(--vh,1vh)*100);max-height:none;border-radius:0}
+  body.drawer-open.sheet-tall:not(.docked) .drawer{height:calc(var(--vh,1vh)*100)}
   body.drawer-open:not(.docked):not(.focus) #screen-diag.on{padding-bottom:0}
   .sheet-grip{display:none}
   .drawer-head{padding-top:calc(8px + env(safe-area-inset-top))}
@@ -596,8 +596,32 @@ body.scr-diag .toast{bottom:76px}
 .shlist li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line,#d8dee6);border-radius:10px}
 @media(max-width:699px){.syncstate .t{display:none}.syncstate{margin-left:6px}}
 
+
+/* iPad/iPhone : interface figée (pas de zoom de page) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}}
+
+/* ---------- Mode appli (téléphone / tablette en portrait) ---------- */
+:root{--nav:0px}
+html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,.btn,.modes button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.appmode{--nav:calc(60px + env(safe-area-inset-bottom))}
+body.appmode .app{padding-bottom:var(--nav)}
+body.appmode.scr-diag .app{padding-bottom:0;height:calc(var(--vh,1vh)*100 - var(--nav))}
+body.appmode .brand-txt small{max-width:46vw}
+body.appmode .modes{position:fixed;left:0;right:0;bottom:0;z-index:90;margin:0;gap:0;height:var(--nav);padding:0 4px env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 18px #0d24401a;display:flex;justify-content:space-around;overflow:visible}
+body.appmode .modes button{position:relative;flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:2px;padding:6px 2px;border-radius:12px;margin:5px 2px;color:#6b7f94;font-size:11px;line-height:1.1;background:transparent}
+body.appmode .modes button span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body.appmode .modes button i{font-size:20px;line-height:1}
+body.appmode .modes button.on{background:#e8ebfa;color:#1b2661}
+body.appmode .modes button:active{transform:scale(.94)}
+body.appmode .modes .badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0;font-size:10px;padding:0 5px;background:#2e7d86;color:#fff}
+body.appmode .modes button.on .badge{background:#2e7d86;color:#fff}
+body.appmode.focus .modes{display:none}
+body.appmode .toast{bottom:calc(22px + var(--nav))}
+@media(max-width:699px){body.appmode .brand-txt{display:block}body.appmode .brand-txt b{font-size:14px}}
 </style>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script></head>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Mon Diagnostic"><script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script><script>(function(){function f(){var h=(window.visualViewport&&window.visualViewport.height)||window.innerHeight;document.documentElement.style.setProperty('--vh',(h/100)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,250)});if(window.visualViewport)visualViewport.addEventListener('resize',f);addEventListener('pageshow',f)})()</script><script>(function(){function no(e){e.preventDefault()}['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,no,{passive:false})});document.addEventListener('touchmove',function(e){if(e.scale!==undefined&&e.scale!==1)e.preventDefault()},{passive:false});var last=0;document.addEventListener('touchend',function(e){var n=Date.now();if(n-last<300&&!e.target.closest('input,textarea,select,.vhost')){e.preventDefault()}last=n},{passive:false})})()</script></head>
 <body class="scr-diag">
 <div class="app" id="app">
 <header class="appbar">
@@ -1941,6 +1965,17 @@ function setFocus(on) {
 
 /* ---------- tiroir : fiche / liste ---------- */
 function isDocked() { return document.body.classList.contains('docked'); }
+function applyAppMode() {
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  document.body.classList.toggle('appmode', !!coarse && window.innerWidth < 900);
+}
+function relayoutAll() {
+  applyAppMode();
+  const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+  document.documentElement.style.setProperty('--vh', (h / 100) + 'px');
+  applyDock(); updateSplit();
+  requestAnimationFrame(() => [D.plan, D.elev, C.plan, C.elev].forEach(v => { try { if (v && v.layout) v.layout(true); } catch (e) {} }));
+}
 function applyDock() {
   const docked = ui.screen === 'diag' && !D.focus && window.innerWidth >= 1100;
   document.body.classList.toggle('docked', docked);
@@ -3600,7 +3635,11 @@ function bindGlobal() {
   });
   $('jsonInput').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await importJSON(f); };
   $('modal').addEventListener('click', e => { if (e.target.closest('[data-close]')) closeModal(); });
-  window.addEventListener('resize', debounce(() => { applyDock(); updateSplit(); }, 120));
+  relayoutAll();
+  window.addEventListener('resize', debounce(relayoutAll, 120));
+  // iPad : après rotation, la nouvelle taille arrive en retard -> recalages successifs
+  window.addEventListener('orientationchange', () => { [80, 300, 700, 1200].forEach(t => setTimeout(relayoutAll, t)); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', debounce(relayoutAll, 150));
   document.addEventListener('keydown', e => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
     if (e.key === 'Escape') {
