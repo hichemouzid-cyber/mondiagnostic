@@ -1420,10 +1420,35 @@ async function tx(store, mode, fn) {
     t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('Transaction annulée'));
   });
 }
-const idbGet = (store, id) => tx(store, 'readonly', s => s.get(id));
-const idbPut = (store, row) => tx(store, 'readwrite', s => { s.put(row); });
+/* Anciens Safari (iPad) : les fichiers (Blob) ne peuvent pas être rangés dans IndexedDB
+   (« BlobURLs are not yet supported »). On les range alors en octets bruts, et on les
+   reconstitue à la lecture. Les données déjà enregistrées restent lisibles. */
+let IDB_BLOB_OK = true;
+const isBlob = v => typeof Blob !== 'undefined' && v instanceof Blob;
+const blobBytes = b => b.arrayBuffer ? b.arrayBuffer() : new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsArrayBuffer(b); });
+async function packRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  let out = null;
+  for (const k of Object.keys(row)) if (isBlob(row[k])) { out = out || Object.assign({}, row); out[k] = { __idbBlob: 1, type: row[k].type || '', bytes: await blobBytes(row[k]) }; }
+  return out || row;
+}
+function unpackRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  for (const k of Object.keys(row)) { const v = row[k]; if (v && typeof v === 'object' && v.__idbBlob === 1 && v.bytes) row[k] = new Blob([v.bytes], { type: v.type }); }
+  return row;
+}
+const idbGetRaw = (store, id) => tx(store, 'readonly', s => s.get(id));
+const idbGet = async (store, id) => unpackRow(await idbGetRaw(store, id));
+const idbPutRaw = (store, row) => tx(store, 'readwrite', s => { s.put(row); });
+async function idbPut(store, row) {
+  if (IDB_BLOB_OK) {
+    try { return await idbPutRaw(store, row); }
+    catch (e) { if (!/blob/i.test(String(e && (e.message || e.name))) && !(e && e.name === 'DataCloneError')) throw e; IDB_BLOB_OK = false; }
+  }
+  return idbPutRaw(store, await packRow(row));
+}
 const idbDel = (store, id) => tx(store, 'readwrite', s => { s.delete(id); });
-const idbAll = store => tx(store, 'readonly', s => s.getAll());
+const idbAll = async store => ((await tx(store, 'readonly', s => s.getAll())) || []).map(unpackRow);
 const idbKeys = store => tx(store, 'readonly', s => s.getAllKeys());
 
 const blobToDataURL = b => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(b); });
@@ -3719,6 +3744,39 @@ function setSyncState(s, msg) {
 
 /* ---------- authentification Google (jeton en mémoire) ---------- */
 let gTok = null, gTokExp = 0, gInteractive = false, gsiPromise = null;
+/* iPhone / iPad lancé depuis l'écran d'accueil : la fenêtre Google ne revient pas dans l'appli.
+   On utilise alors une connexion par redirection (la page Google renvoie dans l'appli). */
+const G_REDIRECT = window.navigator.standalone === true;
+const G_TOK_KEY = 'md_gtok', G_STATE_KEY = 'md_oauth_state';
+const gRedirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+let gJustSignedIn = false, gRedirectError = '';
+(function gReadRedirect() {
+  try {
+    const h = location.hash || '';
+    if (/[#&](access_token|error)=/.test(h)) {
+      const p = new URLSearchParams(h.slice(1)), want = localStorage.getItem(G_STATE_KEY);
+      localStorage.removeItem(G_STATE_KEY);
+      history.replaceState(null, '', location.pathname + location.search);
+      if (p.get('error')) gRedirectError = p.get('error') === 'access_denied' ? 'Connexion Google annulée' : 'Connexion Google refusée (' + p.get('error') + ')';
+      else if (!want || p.get('state') !== want) gRedirectError = 'Connexion Google refusée (contrôle de sécurité)';
+      else {
+        gTok = p.get('access_token'); gTokExp = Date.now() + (Number(p.get('expires_in')) || 3600) * 1000; gJustSignedIn = true;
+        try { sessionStorage.setItem(G_TOK_KEY, JSON.stringify({ t: gTok, e: gTokExp })); } catch (e) { /* facultatif */ }
+      }
+    } else {
+      const k = JSON.parse(sessionStorage.getItem(G_TOK_KEY) || 'null');
+      if (k && k.t && Date.now() < k.e - 60000) { gTok = k.t; gTokExp = k.e; }
+    }
+  } catch (e) { /* sans gravité */ }
+})();
+function gRedirectSignIn() {
+  try { if (typeof persist === 'function') persist(); } catch (e) { /* */ }
+  const st = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  localStorage.setItem(G_STATE_KEY, st);
+  const q = new URLSearchParams({ client_id: syncClientId(), redirect_uri: gRedirectUri(), response_type: 'token', scope: G_SCOPE, include_granted_scopes: 'true', state: st });
+  if (sy.email) q.set('login_hint', sy.email);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q.toString());
+}
 function loadGsi() {
   if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
   if (gsiPromise) return gsiPromise;
@@ -3732,6 +3790,11 @@ function loadGsi() {
 async function gAuth(interactive) {
   if (gTok && Date.now() < gTokExp - 60000) return gTok;
   const id = syncClientId(); if (!id) throw new Error('Identifiant client Google manquant (Préparation › Partage).');
+  if (G_REDIRECT) {
+    if (!interactive) throw new Error('NEED_AUTH');
+    gRedirectSignIn();
+    return new Promise(() => {}); // la page part vers Google puis revient
+  }
   await loadGsi();
   return new Promise((res, rej) => {
     const c = google.accounts.oauth2.initTokenClient({
@@ -3969,6 +4032,8 @@ function startSyncLoop() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(600); });
 }
 function initSync() {
+  if (gJustSignedIn) setTimeout(() => toast('Connecté à Google'), 600);
+  if (gRedirectError) setTimeout(() => toast(gRedirectError), 600);
   const el = $('syncState');
   if (el) el.onclick = () => { if (syncStatus === 'auth') syncNow(true); setScreen('prep'); setPrepTab('share'); };
   if (!isLinked()) { setSyncState('off'); return; }
