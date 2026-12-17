@@ -2996,6 +2996,7 @@ async function renderStock() {
 }
 async function resetProject() {
   if (!confirm('Nouveau diagnostic : les pastilles, photos, plans et calages du dossier en cours seront effacés de ce navigateur.\n\nSauvegardez d’abord le chantier (.json) si nécessaire. Continuer ?')) return;
+  if (typeof detachShare === 'function') await detachShare();
   const keep = { brand: st.brand, settings: st.settings, customDisorders: st.customDisorders, catalogEdits: st.catalogEdits };
   try { await tx('photos', 'readwrite', s => { s.clear(); }); } catch (e) { /* */ }
   try { for (const r of await idbAll('documents')) if (r.which === 'plan' || r.which === 'elev') await idbDel('documents', r.id); } catch (e) { /* */ }
@@ -3576,6 +3577,7 @@ async function importJSON(file) {
   try { data = JSON.parse(await file.text()); } catch (e) { toast('Fichier illisible : ce n’est pas une sauvegarde JSON valide.'); return; }
   if (!data || !Array.isArray(data.levels) || !Array.isArray(data.observations)) { toast('Format non reconnu (sauvegarde Mon Diagnostic attendue).'); return; }
   if (!confirm(`Ouvrir « ${data.project || 'dossier'} » ? Le diagnostic en cours dans ce navigateur sera remplacé (sauvegardez-le d’abord si besoin).`)) return;
+  if (typeof detachShare === 'function') await detachShare();
   toast('Restauration en cours…');
   try {
     await tx('photos', 'readwrite', s => { s.clear(); });
@@ -4117,7 +4119,10 @@ async function syncListShared() {
   } catch (e) { toast(e.message); return null; } finally { gInteractive = false; }
 }
 async function syncJoin(folder) {
+  /* projet déjà ouvert sur ce téléphone : on synchronise seulement, rien n'est effacé */
+  if (isLinked() && folder.id === sy.folderId) { toast('Ce projet est déjà ouvert : synchronisation…'); await syncNow(true); renderShare(); return; }
   if (!confirm(`Ouvrir « ${folder.name} » ? Le diagnostic en cours dans ce navigateur sera remplacé par celui du dossier Drive (les photos et plans seront retéléchargés).`)) return;
+  await flushPending();
   gInteractive = true; toast('Récupération du projet partagé…');
   try {
     await gAuth(true);
@@ -4149,6 +4154,24 @@ async function syncInvite(email) {
     await gJson(`${G_DRIVE}/files/${sy.folderId}/permissions?sendNotificationEmail=true&supportsAllDrives=true`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'writer', type: 'user', emailAddress: email }) });
     toast(email + ' peut maintenant modifier ce projet.');
   } catch (e) { toast('Invitation impossible : ' + e.message); } finally { gInteractive = false; }
+}
+/* Avant de remplacer le dossier local (nouveau diagnostic, restauration, autre projet) :
+   on envoie ce qui reste en attente, puis on détache le partage.
+   Sans cela, les pastilles disparues localement étaient envoyées comme « supprimées »
+   et effaçaient le projet partagé chez les collègues. */
+async function flushPending() {
+  if (!isLinked() || !navigator.onLine) return;
+  try { if (dirty) persist(); } catch (e) { /* */ }
+  for (let i = 0; i < 20 && syncBusy; i++) await new Promise(r => setTimeout(r, 500));
+  try { await syncNow(false); } catch (e) { /* hors ligne : resteront en local */ }
+}
+async function detachShare() {
+  if (!isLinked()) return;
+  await flushPending();
+  clearInterval(pollTimer); clearTimeout(syncTimer);
+  Object.assign(sy, { folderId: '', folderName: '', photosId: '', plansId: '', meta: null, lastSync: '' }); saveSyncCfg();
+  setSyncState('off');
+  toast('Partage Drive détaché de ce téléphone : le projet partagé reste intact sur Drive.');
 }
 function syncUnlink() {
   if (!confirm('Arrêter le partage pour ce navigateur ? Vos données locales sont conservées ; le dossier Drive n’est pas supprimé.')) return;
