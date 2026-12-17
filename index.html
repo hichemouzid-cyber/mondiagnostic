@@ -3735,7 +3735,7 @@ function setSyncState(s, msg) {
   if (el) {
     el.hidden = false;
     el.className = 'savestate syncstate ' + s;
-    const t = { ok: 'Partagé', syncing: 'Synchronisation…', offline: 'Hors ligne', auth: 'Reconnexion', error: 'Erreur de partage', off: 'Drive' }[s] || '';
+    const t = { ok: 'Partagé', syncing: syncMsg || 'Synchronisation…', offline: 'Hors ligne', auth: 'Reconnexion', error: 'Erreur de partage', off: 'Drive' }[s] || '';
     el.innerHTML = `<span class="ic">☁</span><span class="t">${esc(t)}</span>`;
     el.title = s === 'off' ? 'Ouvrir ou partager un projet Google Drive' : s === 'error' ? 'Erreur de synchronisation : ' + syncMsg : s === 'auth' ? 'Touchez pour vous reconnecter à Google' : 'Projet partagé avec Google Drive';
   }
@@ -3925,9 +3925,20 @@ async function syncData() {
     const q = `'${qs1(sy.folderId)}' in parents and trashed=false and name='projet.json'`;
     const f = (await dList(q, 'files(id,modifiedTime)'))[0];
     let remote = null;
-    if (f) { try { remote = JSON.parse(await (await dGet(f.id)).text()); } catch (e) { remote = null; } }
+    const same = f && m.remoteTime && f.modifiedTime === m.remoteTime && m.lastSig;
+    if (same) {
+      /* Drive inchangé depuis notre dernier passage : pas de téléchargement */
+      const doc = buildRemoteDoc(), sig = docSig(doc);
+      if (sig === m.lastSig) { saveSyncCfg(); break; }
+      const cur = (await dList(q, 'files(id,modifiedTime)'))[0];
+      if (cur && cur.modifiedTime !== f.modifiedTime) continue;
+      const r = await dPut(sy.folderId, 'projet.json', new Blob([JSON.stringify(doc)], { type: 'application/json' }), 'application/json', null, f.id);
+      m.remoteTime = r.modifiedTime || ''; m.lastSig = sig; saveSyncCfg(); break;
+    }
+    if (f) { setSyncState('syncing', 'Réception du projet…'); try { remote = JSON.parse(await (await dGet(f.id)).text()); } catch (e) { remote = null; } }
     if (remote && remote.obs) { if (mergeRemote(remote)) changedLocal = true; }
     const doc = buildRemoteDoc();
+    m.lastSig = docSig(doc);
     if (!f || !remote || docSig(doc) !== docSig(remote)) {
       if (f) { const cur = (await dList(q, 'files(id,modifiedTime)'))[0]; if (cur && cur.modifiedTime !== f.modifiedTime) continue; }
       const r = await dPut(sy.folderId, 'projet.json', new Blob([JSON.stringify(doc)], { type: 'application/json' }), 'application/json', null, f && f.id);
@@ -3947,22 +3958,34 @@ async function makeThumb(blob) {
   const thumb = await canvasBlob(tc, 'image/jpeg', 0.72); if (src.close) src.close();
   return { thumb, w: W, h: H };
 }
+/* transferts simultanés (au lieu d'un par un) */
+const SYNC_PAR = 4;
+async function runPool(items, n, fn) {
+  let i = 0;
+  const worker = async () => { while (i < items.length) { const it = items[i++]; await fn(it); } };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+}
 async function syncPhotos() {
   const files = await dList(`'${qs1(sy.photosId)}' in parents and trashed=false`);
   const remote = new Map(files.map(f => [f.name.replace(/\.jpg$/, ''), f]));
   const need = new Set(); for (const o of st.observations) for (const d of photoGroups(o)) for (const p of d.photoIds || []) need.add(p);
   const local = new Set(await idbKeys('photos')); let got = 0;
-  for (const pid of need) {
-    if (local.has(pid) && !remote.has(pid)) {
-      const row = await photoRow(pid), blob = await photoBlob(row, 'full');
-      if (blob) await dPut(sy.photosId, pid + '.jpg', blob, 'image/jpeg', { obsId: row.obsId || '', disorderId: row.disorderId || '', name: row.name || '', createdAt: row.createdAt || '' });
-    } else if (!local.has(pid) && remote.has(pid)) {
-      const f = remote.get(pid), ap = f.appProperties || {}, blob = await dGet(f.id);
-      let t = { thumb: null, w: 0, h: 0 }; try { t = await makeThumb(blob); } catch (e) { /* vignette facultative */ }
-      await idbPut('photos', { id: pid, obsId: ap.obsId || '', disorderId: ap.disorderId || '', name: ap.name || 'Photo de chantier', createdAt: ap.createdAt || new Date().toISOString(), blob, thumb: t.thumb || undefined, w: t.w, h: t.h });
-      forgetPhotoURL(pid); got++;
-    }
-  }
+  const up = [...need].filter(pid => local.has(pid) && !remote.has(pid));
+  const down = [...need].filter(pid => !local.has(pid) && remote.has(pid));
+  const total = up.length + down.length; let done = 0;
+  const tick = () => { if (total) setSyncState('syncing', `Photos ${done}/${total}`); };
+  tick();
+  await runPool(up, SYNC_PAR, async pid => {
+    const row = await photoRow(pid), blob = await photoBlob(row, 'full');
+    if (blob) await dPut(sy.photosId, pid + '.jpg', blob, 'image/jpeg', { obsId: row.obsId || '', disorderId: row.disorderId || '', name: row.name || '', createdAt: row.createdAt || '' });
+    done++; tick();
+  });
+  await runPool(down, SYNC_PAR, async pid => {
+    const f = remote.get(pid), ap = f.appProperties || {}, blob = await dGet(f.id);
+    let t = { thumb: null, w: 0, h: 0 }; try { t = await makeThumb(blob); } catch (e) { /* vignette facultative */ }
+    await idbPut('photos', { id: pid, obsId: ap.obsId || '', disorderId: ap.disorderId || '', name: ap.name || 'Photo de chantier', createdAt: ap.createdAt || new Date().toISOString(), blob, thumb: t.thumb || undefined, w: t.w, h: t.h });
+    forgetPhotoURL(pid); got++; done++; tick();
+  });
   return got;
 }
 async function syncPlans() {
@@ -3970,25 +3993,34 @@ async function syncPlans() {
   const remote = new Map(files.map(f => [f.name, f]));
   const rows = (await idbAll('documents')).filter(r => (r.which === 'plan' || r.which === 'elev') && r.key);
   const localByName = new Map(rows.map(r => [r.which + '__' + r.key + '.png', r])); let got = 0;
-  for (const [name, row] of localByName) {
+  const up = [...localByName].filter(([name, row]) => { const f = remote.get(name); return !(f && ((f.appProperties || {}).upd || '') >= (row.updatedAt || '')); });
+  const down = [...remote].filter(([name, f]) => { const ap = f.appProperties || {}, row = localByName.get(name); return ap.which && ap.key && !(row && (row.updatedAt || '') >= (ap.upd || '')); });
+  const total = up.length + down.length; let done = 0;
+  const tick = () => { if (total) setSyncState('syncing', `Plans ${done}/${total}`); };
+  tick();
+  await runPool(up, 2, async ([name, row]) => {
     const f = remote.get(name), lu = row.updatedAt || '';
-    if (f && (f.appProperties.upd || '') >= lu) continue;
-    let blob = row.blob || null; if (!blob && row.rendered) blob = await dataURLToBlob(row.rendered); if (!blob) continue;
-    await dPut(sy.plansId, name, blob, 'image/png', { which: row.which, key: row.key, name: row.name || '', page: String(row.page || 1), w: String(row.w || ''), h: String(row.h || ''), source: row.source || '', upd: lu || new Date().toISOString() }, f && f.id);
-  }
-  for (const [name, f] of remote) {
-    const ap = f.appProperties || {}, row = localByName.get(name);
-    if (!ap.which || !ap.key) continue;
-    if (row && (row.updatedAt || '') >= (ap.upd || '')) continue;
-    const blob = await dGet(f.id);
+    let blob = row.blob || null; if (!blob && row.rendered) blob = await dataURLToBlob(row.rendered);
+    if (blob) await dPut(sy.plansId, name, blob, blob.type || 'image/png', { which: row.which, key: row.key, name: row.name || '', page: String(row.page || 1), w: String(row.w || ''), h: String(row.h || ''), source: row.source || '', upd: lu || new Date().toISOString() }, f && f.id);
+    done++; tick();
+  });
+  await runPool(down, 2, async ([name, f]) => {
+    const ap = f.appProperties || {}, blob = await dGet(f.id);
     const nr = { id: ap.which + ':' + ap.key, which: ap.which, key: ap.key, name: ap.name, page: +ap.page || 1, w: +ap.w || 0, h: +ap.h || 0, source: ap.source || ap.name, blob, updatedAt: ap.upd || new Date().toISOString() };
-    await idbPut('documents', nr); await mountDoc(nr); got++;
-  }
+    await idbPut('documents', nr); await mountDoc(nr); got++; done++; tick();
+  });
   return got;
 }
 
 /* ---------- cycle de synchronisation ---------- */
 let syncBusy = false, syncAgain = false, syncTimer = null, pollTimer = null;
+/* signature des photos et plans locaux : si rien n'a bougé, on ne reliste pas Drive à chaque saisie */
+let lastMediaSig = '', lastMediaAt = 0;
+function mediaSig() {
+  const ids = []; for (const o of st.observations) for (const d of photoGroups(o)) for (const p of d.photoIds || []) ids.push(p);
+  const docs = []; for (const w of ['plan', 'elev']) for (const [k, d] of Object.entries(st.docs[w] || {})) docs.push(w + ':' + k + ':' + (d.size || 0) + ':' + (d.name || ''));
+  return hashOf(ids.sort().join(',') + '|' + docs.sort().join(','));
+}
 function scheduleSync(ms = 4000) { if (!isLinked()) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
 function refreshAfterRemote(photos) {
   const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.closest('#prep-share');
@@ -4004,7 +4036,12 @@ async function syncNow(interactive) {
     trackChanges();
     await ensureSub();
     const c1 = await syncData();
-    const ph = await syncPhotos(), pl = await syncPlans();
+    let ph = 0, pl = 0;
+    const msig = mediaSig(), now = Date.now();
+    if (interactive || c1 || msig !== lastMediaSig || now - lastMediaAt > 120000) {
+      ph = await syncPhotos(); pl = await syncPlans();
+      lastMediaSig = mediaSig(); lastMediaAt = Date.now();
+    }
     if (c1 || ph || pl) refreshAfterRemote(ph);
     sy.lastSync = new Date().toISOString(); saveSyncCfg(); setSyncState('ok');
   } catch (e) {
