@@ -1081,7 +1081,8 @@ function normalizeState(raw) {
   d.catalogEdits = {}; if (raw.catalogEdits && typeof raw.catalogEdits === 'object') for (const t of DISORDER_DEFAULTS) { const e = raw.catalogEdits[t.id]; if (!e || typeof e !== 'object') continue; const x = {}; if (typeof e.label === 'string' && e.label.trim()) x.label = e.label.trim(); if (typeof e.group === 'string' && e.group.trim()) x.group = e.group.trim(); if (e.hidden) x.hidden = true; if (Object.keys(x).length) d.catalogEdits[t.id] = x; }
   d.observations = Array.isArray(raw.observations) ? raw.observations.filter(o => o && typeof o === 'object') : [];
   const ids = new Set();
-  for (const o of d.observations) { normalizeObs(o, d); if (ids.has(o.id)) o.id = uid('OB'); ids.add(o.id); }
+  for (const o of d.observations) { normalizeObs(o, d); if (Array.isArray(o.history)) o.history = o.history.filter(x => x && x.at); if (ids.has(o.id)) o.id = uid('OB'); ids.add(o.id); }
+  if (typeof histSnapFrom === 'function') histSnapFrom(d.observations);
   return d;
 }
 function normalizeObs(o, d) {
@@ -1373,10 +1374,67 @@ function setSaveState(s) {
   el.className = 'savestate' + (s === 'pending' ? ' pending' : s === 'error' ? ' error' : '');
   el.textContent = s === 'pending' ? '● Enregistrement…' : s === 'error' ? '⚠ Stockage saturé' : '● Enregistré';
 }
+
+/* ---------------- historique des pastilles : qui a modifié quoi, et quand ---------------- */
+const AUTHOR_KEY = 'md_author';
+let histSnap = new Map();
+const HIST_SKIP = new Set(['history', 'severity', 'approx', 'src', 'num', 'customCode', 'created', 'updated']);
+const HIST_LABEL = { code: 'code', kind: 'type', level: 'niveau', facade: 'façade', status: 'statut', description: 'description', recommendation: 'préconisation', plan: 'position sur plan', elev: 'position sur élévation', general: 'photos générales' };
+function histAuthor() {
+  let a = ''; try { a = localStorage.getItem(AUTHOR_KEY) || ''; } catch (e) { /* */ }
+  if (!a && typeof sy !== 'undefined' && sy && sy.email) a = sy.email;
+  return a || 'Ce téléphone';
+}
+const histCore = o => { const c = {}; for (const k of Object.keys(o)) if (!HIST_SKIP.has(k)) c[k] = o[k]; return JSON.stringify(c); };
+function histSnapFrom(list) { histSnap = new Map((list || []).map(o => [o.id, histCore(o)])); }
+function histDiff(prevJSON, o) {
+  const a = JSON.parse(prevJSON), out = [];
+  const keys = new Set([...Object.keys(a), ...Object.keys(o)].filter(k => !HIST_SKIP.has(k)));
+  for (const k of keys) {
+    if (JSON.stringify(a[k]) === JSON.stringify(o[k])) continue;
+    if (k === 'disorders') {
+      const pa = a.disorders || [], pb = o.disorders || [];
+      const ph = l => l.reduce((n, d) => n + (d.photoIds || []).length, 0);
+      if (pb.length > pa.length) out.push('désordre ajouté'); else if (pb.length < pa.length) out.push('désordre retiré');
+      if (ph(pb) > ph(pa)) out.push('photo ajoutée'); else if (ph(pb) < ph(pa)) out.push('photo retirée');
+      const sev = l => l.map(d => d.id + d.severity).join(), com = l => l.map(d => d.id + d.comment + JSON.stringify(d.captions || {})).join();
+      if (sev(pa) !== sev(pb) && pa.length === pb.length) out.push('gravité');
+      if (com(pa) !== com(pb) && pa.length === pb.length) out.push('commentaire');
+      if (!out.length) out.push('désordres');
+    } else out.push(HIST_LABEL[k] || k);
+  }
+  return [...new Set(out)];
+}
+function histRecord() {
+  const now = new Date().toISOString(), by = histAuthor(), next = new Map();
+  for (const o of st.observations) {
+    const cur = histCore(o), prev = histSnap.get(o.id); next.set(o.id, cur);
+    if (prev === cur) continue;
+    const what = prev === undefined ? ['création'] : histDiff(prev, o);
+    if (!what.length) continue;
+    const h = Array.isArray(o.history) ? o.history : (o.history = []);
+    const last = h[h.length - 1];
+    if (last && last.by === by && Date.parse(now) - Date.parse(last.at) < 15 * 60000 && !what.includes('création')) {
+      last.at = now; last.what = [...new Set([...(last.what || []), ...what])];
+    } else h.push({ at: now, by, what });
+    if (h.length > 60) h.splice(0, h.length - 60);
+  }
+  histSnap = next;
+}
+function historyHTML(o) {
+  const h = Array.isArray(o.history) ? o.history.slice().reverse() : [];
+  const me = (() => { try { return localStorage.getItem(AUTHOR_KEY) || ''; } catch (e) { return ''; } })();
+  const rows = h.length ? h.map(e => `<li><b>${esc(new Date(e.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }))}</b> · ${esc(e.by || '—')} · ${esc((e.what || []).join(', '))}</li>`).join('') : '<li class="tiny">Aucune modification enregistrée depuis l’ajout de l’historique.</li>';
+  return `<details class="hist"><summary>Historique (${h.length})</summary>
+    <ul style="margin:6px 0;padding-left:18px;font-size:12px;line-height:1.5">${rows}</ul>
+    <div class="row" style="gap:6px"><input data-author value="${esc(me)}" placeholder="Votre nom (signe l’historique)" aria-label="Votre nom pour l’historique" style="flex:1;min-width:160px"></div></details>`;
+}
+document.addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('input[data-author]')) { try { localStorage.setItem(AUTHOR_KEY, t.value.trim()); } catch (er) { /* */ } toast('Nom enregistré pour l’historique.'); } });
 function persist() {
   clearTimeout(saveTimer); saveTimer = null;
   if (!dirty) return true;
   try {
+    try { histRecord(); } catch (e) { console.warn('historique', e); }
     const data = Object.assign({}, st, { docs: undefined, savedAt: new Date().toISOString() });
     localStorage.setItem(LS_KEY, JSON.stringify(data));
     dirty = false; setSaveState('ok');
@@ -2132,6 +2190,7 @@ function ficheHTML(o) {
     <div class="fld"><label>Préconisation</label><textarea data-f="recommendation" rows="3" placeholder="Travaux ou investigations recommandés">${esc(o.recommendation)}</textarea></div>
   </div></details>
   <div class="fiche-actions"><button type="button" class="btn pri" data-act="done">✓ Terminé</button><button type="button" class="btn warn" data-act="delete">Supprimer la pastille</button></div>
+  ${historyHTML(o)}
   <p class="tiny">Saisie enregistrée automatiquement.${o.created ? ' Créée le ' + esc(fmtDate(o.created)) + '.' : ''}</p>`;
 }
 function dLineHTML(t, d, legacy) {
