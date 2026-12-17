@@ -4039,7 +4039,10 @@ async function syncNow(interactive) {
     let ph = 0, pl = 0;
     const msig = mediaSig(), now = Date.now();
     if (interactive || c1 || msig !== lastMediaSig || now - lastMediaAt > 120000) {
-      ph = await syncPhotos(); pl = await syncPlans();
+      /* priorité aux plans : ils arrivent et s'affichent avant les photos */
+      pl = await syncPlans();
+      if (pl) { try { refreshAfterRemote(false); } catch (e) { /* rendu refait à la fin */ } }
+      ph = await syncPhotos();
       lastMediaSig = mediaSig(); lastMediaAt = Date.now();
     }
     if (c1 || ph || pl) refreshAfterRemote(ph);
