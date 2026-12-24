@@ -518,6 +518,32 @@ body.scr-diag .toast{bottom:76px}
 .rsign{margin-top:8mm;display:flex;justify-content:space-between;gap:8mm;font-size:9pt}
 .rsign div{flex:1;border-top:.3mm solid #c9d6e0;padding-top:2mm;color:#4f6377}
 
+/* ---------- Aperçu du rapport par façade ---------- */
+.rf-vue{position:fixed;inset:0;z-index:220;background:#e9eef5;display:flex;flex-direction:column;color:#213350}
+.rf-vue[hidden]{display:none}
+.rf-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:#fff;border-bottom:1px solid #d5dde8}
+.rf-top .sp{flex:1}
+.rf-top label{font-size:13px;white-space:nowrap}
+.rf-top input{width:58px;padding:5px 6px;border:1px solid #c7d4df;border-radius:8px;text-align:center;font:inherit}
+.rf-corps{flex:1;min-height:0;display:grid;grid-template-columns:210px minmax(0,1fr) 230px}
+.rf-nav,.rf-ctl{background:#fff;overflow:auto;padding:12px;font-size:13px;position:relative}
+.rf-nav{border-right:1px solid #d5dde8}.rf-ctl{border-left:1px solid #d5dde8}
+.rf-nav h3,.rf-ctl h3{font-size:13px;margin:0 0 8px}
+.rf-nav button{display:flex;width:100%;border:0;background:none;text-align:left;padding:7px 8px;border-radius:8px;cursor:pointer;font:inherit;color:inherit}
+.rf-nav button span{margin-left:auto;color:#5e6e82}
+.rf-nav .l1{font-weight:750;margin-top:8px}.rf-nav .l2{padding-left:18px}
+.rf-nav button:hover,.rf-nav button.on{background:#e8edf7}
+#rfRes{margin:4px 0 6px}
+.rf-page{overflow:auto;padding:12px;text-align:center}
+.rf-page canvas{background:#fff;box-shadow:0 2px 14px #21335026;max-width:none}
+.rf-ctl details{border:1px solid #d5dde8;border-radius:10px;padding:8px 10px;margin-bottom:8px;background:#fffaf0}
+.rf-ctl summary{cursor:pointer}
+.rf-ctl details button{margin:5px 4px 0 0;border:1px solid #d5dde8;background:#fff;border-radius:7px;padding:4px 7px;font:inherit;font-size:12px;cursor:pointer}
+.rf-ctl .ok{color:#1d4d30;background:#e6f4eb;border-radius:10px;padding:10px}
+.rf-wait{margin:auto;width:min(420px,88vw);text-align:center}
+.rf-bar{height:12px;border-radius:9px;background:#fff;overflow:hidden;margin:12px 0}.rf-bar i{display:block;height:100%;width:0;background:#9fb9ea}
+@media(max-width:899px){.rf-corps{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.rf-nav{max-height:24vh;border-right:0;border-bottom:1px solid #d5dde8}.rf-ctl{max-height:20vh;border-left:0;border-top:1px solid #d5dde8}.rf-top .tt{display:none}}
+
 /* ---------- Téléphone : volet inférieur, barre compacte ---------- */
 .sheet-grip{display:none}
 @media(max-width:699px){
@@ -851,7 +877,8 @@ body.appmode .toast{bottom:calc(22px + var(--nav))}
       <label class="chk"><input type="checkbox" id="rOptExtracts" checked> Extraits de localisation</label>
       <label class="chk">Planches <select id="rSheet" class="tsel"><option value="A3">A3 paysage</option><option value="A4">A4 paysage</option></select></label>
     </div>
-    <div class="row" style="margin-top:12px"><button type="button" class="btn pri" id="rPrint">⬇ Générer le rapport PDF</button><span class="tiny">La boîte d'impression s'ouvre : choisissez « Enregistrer en PDF ». Fiches en A4, planches en A3 paysage, pages numérotées automatiquement.</span></div>
+    <div class="row" style="margin-top:12px"><button type="button" class="btn pri" id="rfGo">Aperçu et PDF</button><label class="chk">Taille <select id="rfQual" class="tsel"><option value="std">Léger</option><option value="hq">Haute qualité</option></select></label><span class="tiny">Synthèse et index par façade, une fiche par page. Tu vois les pages, puis tu télécharges le PDF et l’Excel.</span></div>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="rPrint">Ancienne version (impression)</button><span class="tiny">Rapport express ou complet, par la fenêtre d’impression.</span></div>
   </div>
   <div class="card"><h2>Exports</h2>
     <div class="xgrid">
@@ -938,6 +965,7 @@ body.appmode .toast{bottom:calc(22px + var(--nav))}
 <input type="file" id="jsonInput" accept="application/json,.json" hidden>
 <input type="file" id="logoInput" accept="image/*" hidden>
 <div id="printRoot"></div>
+<div class="rf-vue" id="rfVue" role="dialog" aria-label="Aperçu du rapport" hidden></div>
 
 <script type="module">
 /* Ressources embarquées : logo de l'entreprise et logo du logiciel */
@@ -3285,6 +3313,7 @@ function bindTips() {
 const cssStr = s => '"' + String(s ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ') + '"';
 function bindReport() {
   $('rPrint').onclick = () => printReport();
+  $('rfGo').onclick = () => rfOuvrir();
   $('rAll').onclick = () => { RS.excluded.clear(); renderReportSel(); };
   $('rNone').onclick = () => { for (const o of st.observations) RS.excluded.add(o.id); renderReportSel(); };
   for (const id of ['rLevels', 'rFaces', 'rSevs', 'rStatus']) $(id).addEventListener('change', e => { const t = e.target; const set = RS.f[t.dataset.k]; if (t.checked) set.delete(t.value); else set.add(t.value); renderReportSel(); });
@@ -3458,6 +3487,87 @@ function installPageStyle(sheet) {
 }
 
 /* ============================================================
+   Rapport par façade : aperçu dans l'appli, PDF direct, Excel avec les pages
+   ============================================================ */
+const RF = { pdf: null, blob: null, pages: null, out: [], list: [], n: 1, stop: false, busy: 0 };
+const loadScript = src => new Promise((r, j) => { if (document.querySelector(`script[data-src="${src}"]`)) { r(); return; } const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = () => r(); s.onerror = () => { s.remove(); j(new Error('module PDF introuvable (connexion ?)')); }; document.head.appendChild(s); });
+const sortFiches = l => [...l].sort((a, b) => a.level.localeCompare(b.level, 'fr', { numeric: true }) || a.code.localeCompare(b.code, 'fr', { numeric: true }));
+const cleanLabel = s => s.replace(/^Cale d appui$/, "Cale d'appui");
+function rfDossier(list, manque) {
+  return { project: st.project, company: brandCompany(), levels: st.levels, facades: st.facades, list, face: c => faceName(c), typeOf: id => { const t = typeOf(id); return { ...t, label: cleanLabel(t.label) }; }, sevOf, kindLabel,
+    note: (f, L) => { const e = L.flatMap(o => o.disorders.filter(d => /^DSs/.test(d.id)).map(() => o.level)); return e.length ? `Dont ${e.length} désordres estimés au niveau ${[...new Set(e)].join(', ')}, non relevés sur place.` : ''; },
+    docImg: (w, k) => { const d = st.docs[w][k]; return d ? loadImg(d.url).catch(() => null) : null; },
+    photo: async id => {
+      const b = await photoBlob(await photoRow(id), 'full'); if (!b) { manque.add(id); return null; }
+      let key = id; try { key = [...new Uint8Array(await crypto.subtle.digest('SHA-1', await b.arrayBuffer()))].join(); } catch (e) { /* http local */ }
+      const u = await blobURL(b), el = await loadImg(u).catch(() => null); revokeURL(u); if (!el) { manque.add(id); return null; } return { el, key };
+    } };
+}
+function rfControle(list, manque) {
+  const R = [], add = (t, arr) => { if (arr.length) R.push([t, arr]); }, codes = f => list.filter(f);
+  add('Photo introuvable', codes(o => [...o.disorders, o.general || { photoIds: [] }].some(d => (d.photoIds || []).some(p => manque.has(p)))));
+  add('Texte à relire', codes(o => /(\S)\1\1/.test([o.recommendation, o.description, ...o.disorders.map(d => d.comment)].join(' ').replace(/\.{3}/g, ''))));
+  add('Commentaire « à vérifier » (retiré du PDF)', codes(o => o.disorders.some(d => d.comment && RapportPDF.net(d.comment) !== d.comment.trim())));
+  add('Désordre sans gravité', codes(o => o.disorders.some(d => d.severity === '?')));
+  add('Fiche non placée', codes(o => !o.plan || !o.elev));
+  return R;
+}
+async function rfOuvrir() {
+  const list = sortFiches(reportList()); if (!list.length) { toast('Aucune fiche retenue : ajustez la sélection.'); return; }
+  const my = ++RF.busy; RF.stop = false; rfFermerPdf(); RF.list = list;
+  const v = $('rfVue'); v.hidden = false; v.innerHTML = `<div class="rf-top"><b>Aperçu du rapport</b><span class="sp"></span><button type="button" class="btn sm" id="rfX">✕ Fermer</button></div><div class="rf-wait"><b id="rfTxt">Préparation…</b><div class="rf-bar"><i id="rfBar"></i></div><p>${list.length} fiches. Avec beaucoup de photos, compte environ une minute.</p></div>`;
+  $('rfX').onclick = rfFermer;
+  try {
+    await loadScript('jspdf.umd.min.js'); await loadScript('moteur-fiches.js');
+    const manque = new Set(), hq = $('rfQual').value === 'hq';
+    const r = await RapportPDF.build(rfDossier(list, manque), { dpi: hq ? 230 : 150, q: hq ? .85 : .7, photos: $('rOptPhotos').checked, progress: (i, n) => { if (RF.stop || my !== RF.busy) throw new Error('__stop'); const t = $('rfTxt'); if (t) { t.textContent = `Fiche ${i} sur ${n}`; $('rfBar').style.width = (i / n * 100).toFixed(1) + '%'; } } });
+    if (RF.stop || my !== RF.busy) return;
+    if ($('rfTxt')) $('rfTxt').textContent = 'Ouverture de l’aperçu…';
+    RF.blob = r.doc.output('blob'); RF.pages = r.pages; RF.out = r.outline; RF.ctl = rfControle(list, manque);
+    const lib = await loadPdfJs(); const pdf = await lib.getDocument(pdfParams(await RF.blob.arrayBuffer())).promise; if (RF.stop || my !== RF.busy) { pdf.destroy(); return; }
+    RF.pdf = pdf; RF.n = 1; rfEcran();
+  } catch (e) { if (e.message === '__stop') return; console.error(e); rfFermer(); toast('Aperçu impossible : ' + e.message); }
+}
+function rfEcran() {
+  const v = $('rfVue'), N = RF.pdf.numPages, mo = RF.blob.size / 1048576;
+  const nav = RF.out.map(([t, p, k]) => `<button type="button" class="${k ? 'l2' : 'l1'}" data-p="${p}">${esc(t)}<span>${p}</span></button>`).join('');
+  const ctl = RF.ctl.length ? RF.ctl.map(([t, a]) => `<details><summary>${esc(t)} <b>${a.length}</b></summary>${a.slice(0, 80).map(o => `<button type="button" data-p="${Math.abs(RF.pages.get(o.id) || 1)}">${esc(o.code)}</button>`).join('')}</details>`).join('') : '<p class="ok">Tout est bon.</p>';
+  v.innerHTML = `<div class="rf-top"><b class="tt">Aperçu du rapport</b><button type="button" class="btn sm" id="rfPrev" aria-label="Page précédente">‹</button><label>Page <input id="rfNum" inputmode="numeric" value="1" aria-label="Numéro de page"> / ${N}</label><button type="button" class="btn sm" id="rfNext" aria-label="Page suivante">›</button><button type="button" class="btn sm" id="rfZm" aria-label="Réduire">−</button><button type="button" class="btn sm" id="rfZp" aria-label="Agrandir">+</button><span class="sp"></span><button type="button" class="btn sm" id="rfXl">▦ Excel avec les pages</button><button type="button" class="btn sm pri" id="rfDl">⬇ Télécharger le PDF (${mo < 10 ? mo.toFixed(1).replace('.', ',') : Math.round(mo)} Mo)</button><button type="button" class="btn sm" id="rfX" aria-label="Fermer">✕</button></div>
+  <div class="rf-corps"><nav class="rf-nav" id="rfNav"><h3>Aller à</h3><input class="inp" id="rfCh" placeholder="Chercher une fiche : 075" aria-label="Chercher une fiche"><div id="rfRes"></div>${nav}</nav><div class="rf-page" id="rfPage"><canvas id="rfCv"></canvas></div><aside class="rf-ctl" id="rfCtl"><h3>Avant d’envoyer</h3>${ctl}</aside></div>`;
+  RF.z = 1; const go = p => { RF.n = Math.max(1, Math.min(N, p | 0 || 1)); rfDessine(); };
+  $('rfX').onclick = rfFermer; $('rfPrev').onclick = () => go(RF.n - 1); $('rfNext').onclick = () => go(RF.n + 1); $('rfNum').onchange = e => go(+e.target.value);
+  $('rfZp').onclick = () => { RF.z = Math.min(3, RF.z * 1.25); rfDessine(); }; $('rfZm').onclick = () => { RF.z = Math.max(.5, RF.z / 1.25); rfDessine(); };
+  $('rfDl').onclick = () => { download(RF.blob, projFile('_rapport.pdf')); toast('PDF téléchargé : regarde dans tes téléchargements.'); }; $('rfXl').onclick = () => rfExcel().catch(e => toast('Excel impossible : ' + e.message));
+  v.querySelector('.rf-corps').onclick = e => { const b = e.target.closest('[data-p]'); if (b) go(+b.dataset.p); };
+  $('rfCh').oninput = e => { const q = e.target.value.trim().toUpperCase(); $('rfRes').innerHTML = q.length < 2 ? '' : RF.list.filter(o => o.code.includes(q)).slice(0, 14).map(o => `<button type="button" class="l2" data-p="${Math.abs(RF.pages.get(o.id) || 1)}">${esc(o.code)}<span>${Math.abs(RF.pages.get(o.id) || 1)}</span></button>`).join('') || '<p>Aucune fiche.</p>'; };
+  rfDessine();
+}
+async function rfDessine() {
+  if (!RF.pdf || !$('rfCv')) return; const my = RF.tour = (RF.tour || 0) + 1, box = $('rfPage'); $('rfNum').value = RF.n;
+  const p = await RF.pdf.getPage(RF.n), v0 = p.getViewport({ scale: 1 }), fit = Math.min((box.clientWidth - 24) / v0.width, Math.max((box.clientHeight - 24) / v0.height, .6)), dpr = Math.min(2, window.devicePixelRatio || 1), v = p.getViewport({ scale: fit * RF.z * dpr });
+  const c = document.createElement('canvas'); c.id = 'rfCv'; c.width = v.width; c.height = v.height; c.style.width = v.width / dpr + 'px'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Page ' + RF.n);
+  await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; if (my !== RF.tour || !$('rfCv')) return; $('rfCv').replaceWith(c); box.scrollTop = 0;
+  const L = [...$('rfNav').querySelectorAll(':scope>[data-p]')]; let cur = null; for (const b of L) if (+b.dataset.p <= RF.n) cur = b; L.forEach(b => b.classList.toggle('on', b === cur)); if (cur) { const n = $('rfNav'); if (cur.offsetTop < n.scrollTop || cur.offsetTop > n.scrollTop + n.clientHeight - 40) n.scrollTop = cur.offsetTop - 80; }
+}
+function rfFermerPdf() { if (RF.pdf) { try { RF.pdf.destroy(); } catch (e) { /* */ } } RF.pdf = null; RF.blob = null; }
+function rfFermer() { RF.stop = true; RF.busy++; rfFermerPdf(); const v = $('rfVue'); v.hidden = true; v.innerHTML = ''; }
+async function rfExcel() {
+  const pg = o => Math.abs(RF.pages.get(o.id) || 0), par = [...RF.list].sort((a, b) => pg(a) - pg(b) || a.code.localeCompare(b.code)), sv = s => ({ v: sevText(s), s: XS[s] });
+  const A = [['Page PDF', 'Fiche', 'Façade', 'Étage', 'Type de châssis', 'Famille', 'Sous-famille', 'Désordre', 'Gravité', 'Commentaire', 'Nombre de photos']], B = [['Page PDF', 'Fiche', 'Façade', 'Étage', 'Type de châssis', 'Nombre de désordres', 'Gravité la plus forte', 'Désordres']];
+  for (const o of par) {
+    const k = kindLabel(o.kind) || o.kind; for (const d of o.disorders) { const t = typeOf(d.typeId), [f, s] = RapportPDF.split(t.group); A.push([pg(o), o.code, faceName(o.facade), o.level, k, f, s, cleanLabel(t.label), sv(d.severity), RapportPDF.net(d.comment), d.photoIds.length]); }
+    B.push([pg(o), o.code, faceName(o.facade), o.level, k, o.disorders.length, o.disorders.length ? sv(sevOf(o)) : 'Aucun désordre', o.disorders.map(d => cleanLabel(typeOf(d.typeId).label)).join(', ')]);
+  }
+  const cnt = (rows, cols, f) => [['', ...cols, 'Total'].map(v => ({ v, s: XS.head })), ...rows.map(r => { const n = cols.map(c => f(r, c)); return [{ v: r, s: XS.cell }, ...n.map(v => ({ v, s: XS.num })), { v: n.reduce((x, y) => x + y, 0), s: XS.num }]; }), ['']];
+  const X = A.slice(1), F = st.facades.map(f => f.label).filter(f => X.some(r => r[2] === f)), G = SEV_ORDER_DESC.filter(k => k !== '?').map(sevText), types = [...X.reduce((m, r) => m.set(r[7], (m.get(r[7]) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const S = [[{ v: 'Désordres par façade et par gravité', s: XS.title }], ...cnt(F, G, (r, c) => X.filter(x => x[2] === r && x[8].v === c).length), [{ v: 'Désordres par étage et par façade', s: XS.title }], ...cnt([...new Set(X.map(x => x[3]))].sort(), F, (r, c) => X.filter(x => x[3] === r && x[2] === c).length), [{ v: 'Désordres par type et par façade', s: XS.title }], ...cnt(types, F, (r, c) => X.filter(x => x[7] === r && x[2] === c).length)];
+  const D0 = rfDossier(RF.list, new Set()); for (const f of st.facades) { const n = D0.note(f, RF.list.filter(o => o.facade === f.code)); if (n) S.push([`Façade ${f.label.toLowerCase()} : ${n}`]); }
+  const blob = await xlsxBlob([['Désordres', sheetXML(A, { widths: [9, 16, 10, 8, 22, 30, 24, 40, 16, 46, 10] })], ['Fiches', sheetXML(B, { widths: [9, 16, 10, 8, 22, 12, 18, 80] })], ['Synthèse', sheetXML(S, { widths: [60, 15, 15, 15, 15, 12], filter: false, freeze: false, styles: () => XS.def })]], [[0, A], [1, B]]);
+  download(blob, projFile('_index_fiches.xlsx')); toast(`Excel : ${X.length} désordres avec leur page.`);
+}
+document.addEventListener('keydown', e => { if (!RF.pdf || $('rfVue').hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); $('rfNext').click(); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); $('rfPrev').click(); } else if (e.key === 'Escape') rfFermer(); });
+
+/* ============================================================
    Exports : Excel (.xlsx), CSV, ZIP (photos, planches, graphiques), JSON
    ============================================================ */
 const safeName = s => String(s || 'fichier').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_').replace(/_+/g, '_').slice(0, 80);
@@ -3512,6 +3622,15 @@ function stylesXML() {
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${b}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
 <cellXfs count="11"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>${sev(3, 2)}${sev(4, 2)}${sev(5, 2)}${sev(6, 1)}${sev(7, 2)}<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 }
+async function xlsxBlob(sheets, filtres) {
+  const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map(([n], i) => `<sheet name="${xmlEsc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${filtres.filter(([, r]) => r.length > 1).map(([i, r]) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${sheets[i][0]}'!$A$1:$${colName(r[0].length)}$${r.length}</definedName>`).join('')}</definedNames></workbook>`;
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`;
+  const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xmlEsc(st.project)} — registre des désordres</dc:title><dc:creator>Mon Diagnostic</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`;
+  const app = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Mon Diagnostic</Application></Properties>`;
+  return makeZip([['[Content_Types].xml', types], ['_rels/.rels', rels], ['docProps/core.xml', core], ['docProps/app.xml', app], ['xl/workbook.xml', wb], ['xl/_rels/workbook.xml.rels', wbRels], ['xl/styles.xml', stylesXML()], ...sheets.map(([, x], i) => [`xl/worksheets/sheet${i + 1}.xml`, x])], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
 async function exportXlsx() {
   const list = [...st.observations].sort((a, b) => a.code.localeCompare(b.code, 'fr', { numeric: true }));
   const pct = v => (v == null ? '' : Math.round(v * 1000) / 10);
@@ -3538,13 +3657,7 @@ async function exportXlsx() {
     ['Synthèse', sheetXML(syn, { widths: [36, 22, 12, 8, 8, 8, 8], filter: false, freeze: false, styles: () => XS.def })],
     ['Photos', sheetXML(ph, { widths: [30, 16, 10, 34, 9, 40] })]
   ];
-  const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map(([n], i) => `<sheet name="${xmlEsc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${[[0, reg], [1, past], [3, ph]].filter(([, r]) => r.length > 1).map(([i, r]) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${sheets[i][0]}'!$A$1:$${colName(r[0].length)}$${r.length}</definedName>`).join('')}</definedNames></workbook>`;
-  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
-  const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`;
-  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`;
-  const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xmlEsc(st.project)} — registre des désordres</dc:title><dc:creator>Mon Diagnostic</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`;
-  const app = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Mon Diagnostic</Application></Properties>`;
-  const blob = await makeZip([['[Content_Types].xml', types], ['_rels/.rels', rels], ['docProps/core.xml', core], ['docProps/app.xml', app], ['xl/workbook.xml', wb], ['xl/_rels/workbook.xml.rels', wbRels], ['xl/styles.xml', stylesXML()], ...sheets.map(([, x], i) => [`xl/worksheets/sheet${i + 1}.xml`, x])], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  const blob = await xlsxBlob(sheets, [[0, reg], [1, past], [3, ph]]);
   download(blob, projFile('_registre.xlsx'));
   toast(`Registre Excel : ${reg.length - 1} ligne(s), 4 onglets, filtres actifs.`);
 }
