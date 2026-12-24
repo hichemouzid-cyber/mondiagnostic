@@ -858,8 +858,8 @@ body.appmode .toast{bottom:calc(22px + var(--nav))}
   <div class="pagehead"><div><div class="kicker">Restitution</div><h1>Rapports &amp; exports</h1><p class="small">Mêmes références de pastilles dans le PDF, l'Excel et les fiches.</p></div></div>
   <div class="card"><h2>Rapport PDF</h2>
     <div class="rcards">
-      <label class="rchoice"><input type="radio" name="rkind" value="express" checked><span><b>Rapport express</b><small>Identification, synthèse, gravités, plans et élévations repérés, tableau des désordres. Idéal juste après la visite.</small></span></label>
-      <label class="rchoice"><input type="radio" name="rkind" value="complet"><span><b>Rapport technique complet</b><small>Page de garde, bâtiment et mission, méthodologie, synthèse, graphiques, plans, élévations, fiches détaillées avec photos, conclusion et annexes.</small></span></label>
+      <label class="rchoice"><input type="radio" name="rkind" value="express" checked><span><b>Rapport express</b><small>Synthèse, façades et plans avec pastilles cliquables, liste des désordres. Un clic sur une pastille ouvre ses désordres.</small></span></label>
+      <label class="rchoice"><input type="radio" name="rkind" value="complet"><span><b>Rapport technique complet</b><small>Synthèse, plans et façades cliquables, index par façade, une fiche par page avec les photos. Un clic sur une pastille ouvre sa fiche.</small></span></label>
     </div>
     <h3>Observations à inclure</h3>
     <div class="grid2">
@@ -877,7 +877,7 @@ body.appmode .toast{bottom:calc(22px + var(--nav))}
       <label class="chk"><input type="checkbox" id="rOptExtracts" checked> Extraits de localisation</label>
       <label class="chk">Planches <select id="rSheet" class="tsel"><option value="A3">A3 paysage</option><option value="A4">A4 paysage</option></select></label>
     </div>
-    <div class="row" style="margin-top:12px"><button type="button" class="btn pri" id="rfGo">Aperçu et PDF</button><label class="chk">Taille <select id="rfQual" class="tsel"><option value="std">Léger</option><option value="hq">Haute qualité</option></select></label><span class="tiny">Synthèse et index par façade, une fiche par page. Tu vois les pages, puis tu télécharges le PDF et l’Excel.</span></div>
+    <div class="row" style="margin-top:12px"><button type="button" class="btn pri" id="rfGo">Aperçu et PDF</button><label class="chk">Taille <select id="rfQual" class="tsel"><option value="std">Léger</option><option value="hq">Haute qualité</option></select></label><span class="tiny">Tu vois les pages, tu cliques sur les pastilles, puis tu télécharges le PDF et l’Excel.</span></div>
     <div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="rPrint">Ancienne version (impression)</button><span class="tiny">Rapport express ou complet, par la fenêtre d’impression.</span></div>
   </div>
   <div class="card"><h2>Exports</h2>
@@ -3515,12 +3515,13 @@ function rfControle(list, manque) {
 async function rfOuvrir() {
   const list = sortFiches(reportList()); if (!list.length) { toast('Aucune fiche retenue : ajustez la sélection.'); return; }
   const my = ++RF.busy; RF.stop = false; rfFermerPdf(); RF.list = list;
-  const v = $('rfVue'); v.hidden = false; v.innerHTML = `<div class="rf-top"><b>Aperçu du rapport</b><span class="sp"></span><button type="button" class="btn sm" id="rfX">✕ Fermer</button></div><div class="rf-wait"><b id="rfTxt">Préparation…</b><div class="rf-bar"><i id="rfBar"></i></div><p>${list.length} fiches. Avec beaucoup de photos, compte environ une minute.</p></div>`;
+  const v = $('rfVue'); v.hidden = false; v.innerHTML = `<div class="rf-top"><b>Aperçu du rapport</b><span class="sp"></span><button type="button" class="btn sm" id="rfX">✕ Fermer</button></div><div class="rf-wait"><b id="rfTxt">Préparation…</b><div class="rf-bar"><i id="rfBar"></i></div><p>${list.length} fiches. Le rapport complet prend environ une minute, l’express quelques secondes.</p></div>`;
   $('rfX').onclick = rfFermer;
   try {
     await loadScript('jspdf.umd.min.js'); await loadScript('moteur-fiches.js');
-    const manque = new Set(), hq = $('rfQual').value === 'hq';
-    const r = await RapportPDF.build(rfDossier(list, manque), { dpi: hq ? 230 : 150, q: hq ? .85 : .7, photos: $('rOptPhotos').checked, progress: (i, n) => { if (RF.stop || my !== RF.busy) throw new Error('__stop'); const t = $('rfTxt'); if (t) { t.textContent = `Fiche ${i} sur ${n}`; $('rfBar').style.width = (i / n * 100).toFixed(1) + '%'; } } });
+    const manque = new Set(), hq = $('rfQual').value === 'hq', express = (document.querySelector('input[name=rkind]:checked') || {}).value !== 'complet';
+    RF.kind = express ? 'express' : 'complet';
+    const r = await RapportPDF[express ? 'buildExpress' : 'build'](rfDossier(list, manque), { plans: $('rOptPlans').checked, elevs: $('rOptElevs').checked, dpi: hq ? 230 : 150, q: hq ? .85 : .7, photos: $('rOptPhotos').checked, progress: (i, n) => { if (RF.stop || my !== RF.busy) throw new Error('__stop'); const t = $('rfTxt'); if (t) { t.textContent = `${express ? 'Dessin' : 'Fiche'} ${i} sur ${n}`; $('rfBar').style.width = (i / n * 100).toFixed(1) + '%'; } } });
     if (RF.stop || my !== RF.busy) return;
     if ($('rfTxt')) $('rfTxt').textContent = 'Ouverture de l’aperçu…';
     RF.blob = r.doc.output('blob'); RF.pages = r.pages; RF.out = r.outline; RF.ctl = rfControle(list, manque);
@@ -3532,12 +3533,13 @@ function rfEcran() {
   const v = $('rfVue'), N = RF.pdf.numPages, mo = RF.blob.size / 1048576;
   const nav = RF.out.map(([t, p, k]) => `<button type="button" class="${k ? 'l2' : 'l1'}" data-p="${p}">${esc(t)}<span>${p}</span></button>`).join('');
   const ctl = RF.ctl.length ? RF.ctl.map(([t, a]) => `<details><summary>${esc(t)} <b>${a.length}</b></summary>${a.slice(0, 80).map(o => `<button type="button" data-p="${Math.abs(RF.pages.get(o.id) || 1)}">${esc(o.code)}</button>`).join('')}</details>`).join('') : '<p class="ok">Tout est bon.</p>';
-  v.innerHTML = `<div class="rf-top"><b class="tt">Aperçu du rapport</b><button type="button" class="btn sm" id="rfPrev" aria-label="Page précédente">‹</button><label>Page <input id="rfNum" inputmode="numeric" value="1" aria-label="Numéro de page"> / ${N}</label><button type="button" class="btn sm" id="rfNext" aria-label="Page suivante">›</button><button type="button" class="btn sm" id="rfZm" aria-label="Réduire">−</button><button type="button" class="btn sm" id="rfZp" aria-label="Agrandir">+</button><span class="sp"></span><button type="button" class="btn sm" id="rfXl">▦ Excel avec les pages</button><button type="button" class="btn sm pri" id="rfDl">⬇ Télécharger le PDF (${mo < 10 ? mo.toFixed(1).replace('.', ',') : Math.round(mo)} Mo)</button><button type="button" class="btn sm" id="rfX" aria-label="Fermer">✕</button></div>
+  v.innerHTML = `<div class="rf-top"><b class="tt">Aperçu du rapport</b><button type="button" class="btn sm" id="rfPrev" aria-label="Page précédente">‹</button><label>Page <input id="rfNum" inputmode="numeric" value="1" aria-label="Numéro de page"> / ${N}</label><button type="button" class="btn sm" id="rfNext" aria-label="Page suivante">›</button><button type="button" class="btn sm" id="rfRet" title="Revenir à la page d’avant">↩ Retour</button><button type="button" class="btn sm" id="rfZm" aria-label="Réduire">−</button><button type="button" class="btn sm" id="rfZp" aria-label="Agrandir">+</button><span class="sp"></span><button type="button" class="btn sm" id="rfXl">▦ Excel avec les pages</button><button type="button" class="btn sm pri" id="rfDl">⬇ Télécharger le PDF (${mo < 10 ? mo.toFixed(1).replace('.', ',') : Math.round(mo)} Mo)</button><button type="button" class="btn sm" id="rfX" aria-label="Fermer">✕</button></div>
   <div class="rf-corps"><nav class="rf-nav" id="rfNav"><h3>Aller à</h3><input class="inp" id="rfCh" placeholder="Chercher une fiche : 075" aria-label="Chercher une fiche"><div id="rfRes"></div>${nav}</nav><div class="rf-page" id="rfPage"><canvas id="rfCv"></canvas></div><aside class="rf-ctl" id="rfCtl"><h3>Avant d’envoyer</h3>${ctl}</aside></div>`;
-  RF.z = 1; const go = p => { RF.n = Math.max(1, Math.min(N, p | 0 || 1)); rfDessine(); };
+  RF.z = 1; RF.avant = 0; const go = p => { RF.n = Math.max(1, Math.min(N, p | 0 || 1)); rfDessine(); };
   $('rfX').onclick = rfFermer; $('rfPrev').onclick = () => go(RF.n - 1); $('rfNext').onclick = () => go(RF.n + 1); $('rfNum').onchange = e => go(+e.target.value);
+  $('rfRet').onclick = () => { if (RF.avant) { const q = RF.avant; RF.avant = RF.n; go(q); } };
   $('rfZp').onclick = () => { RF.z = Math.min(3, RF.z * 1.25); rfDessine(); }; $('rfZm').onclick = () => { RF.z = Math.max(.5, RF.z / 1.25); rfDessine(); };
-  $('rfDl').onclick = () => { download(RF.blob, projFile('_rapport.pdf')); toast('PDF téléchargé : regarde dans tes téléchargements.'); }; $('rfXl').onclick = () => rfExcel().catch(e => toast('Excel impossible : ' + e.message));
+  $('rfDl').onclick = () => { download(RF.blob, projFile('_rapport_' + RF.kind + '.pdf')); toast('PDF téléchargé : regarde dans tes téléchargements.'); }; $('rfXl').onclick = () => rfExcel().catch(e => toast('Excel impossible : ' + e.message));
   v.querySelector('.rf-corps').onclick = e => { const b = e.target.closest('[data-p]'); if (b) go(+b.dataset.p); };
   $('rfCh').oninput = e => { const q = e.target.value.trim().toUpperCase(); $('rfRes').innerHTML = q.length < 2 ? '' : RF.list.filter(o => o.code.includes(q)).slice(0, 14).map(o => `<button type="button" class="l2" data-p="${Math.abs(RF.pages.get(o.id) || 1)}">${esc(o.code)}<span>${Math.abs(RF.pages.get(o.id) || 1)}</span></button>`).join('') || '<p>Aucune fiche.</p>'; };
   rfDessine();
@@ -3547,6 +3549,10 @@ async function rfDessine() {
   const p = await RF.pdf.getPage(RF.n), v0 = p.getViewport({ scale: 1 }), fit = Math.min((box.clientWidth - 24) / v0.width, Math.max((box.clientHeight - 24) / v0.height, .6)), dpr = Math.min(2, window.devicePixelRatio || 1), v = p.getViewport({ scale: fit * RF.z * dpr });
   const c = document.createElement('canvas'); c.id = 'rfCv'; c.width = v.width; c.height = v.height; c.style.width = v.width / dpr + 'px'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Page ' + RF.n);
   await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; if (my !== RF.tour || !$('rfCv')) return; $('rfCv').replaceWith(c); box.scrollTop = 0;
+  /* les liens du PDF marchent aussi dans l'aperçu */
+  const an = (await p.getAnnotations()).filter(a => a.dest).map(a => ({ r: v.convertToViewportRectangle(a.rect), d: a.dest })), hit = e => { const x = e.offsetX * dpr, y = e.offsetY * dpr; return an.find(a => x >= Math.min(a.r[0], a.r[2]) && x <= Math.max(a.r[0], a.r[2]) && y >= Math.min(a.r[1], a.r[3]) && y <= Math.max(a.r[1], a.r[3])); };
+  c.onmousemove = e => { c.style.cursor = hit(e) ? 'pointer' : ''; };
+  c.onclick = async e => { const a = hit(e); if (!a || !RF.pdf) return; const n = await RF.pdf.getPageIndex(a.d[0]) + 1; RF.avant = RF.n; RF.n = n; rfDessine(); };
   const L = [...$('rfNav').querySelectorAll(':scope>[data-p]')]; let cur = null; for (const b of L) if (+b.dataset.p <= RF.n) cur = b; L.forEach(b => b.classList.toggle('on', b === cur)); if (cur) { const n = $('rfNav'); if (cur.offsetTop < n.scrollTop || cur.offsetTop > n.scrollTop + n.clientHeight - 40) n.scrollTop = cur.offsetTop - 80; }
 }
 function rfFermerPdf() { if (RF.pdf) { try { RF.pdf.destroy(); } catch (e) { /* */ } } RF.pdf = null; RF.blob = null; }
@@ -3563,7 +3569,7 @@ async function rfExcel() {
   const S = [[{ v: 'Désordres par façade et par gravité', s: XS.title }], ...cnt(F, G, (r, c) => X.filter(x => x[2] === r && x[8].v === c).length), [{ v: 'Désordres par étage et par façade', s: XS.title }], ...cnt([...new Set(X.map(x => x[3]))].sort(), F, (r, c) => X.filter(x => x[3] === r && x[2] === c).length), [{ v: 'Désordres par type et par façade', s: XS.title }], ...cnt(types, F, (r, c) => X.filter(x => x[7] === r && x[2] === c).length)];
   const D0 = rfDossier(RF.list, new Set()); for (const f of st.facades) { const n = D0.note(f, RF.list.filter(o => o.facade === f.code)); if (n) S.push([`Façade ${f.label.toLowerCase()} : ${n}`]); }
   const blob = await xlsxBlob([['Désordres', sheetXML(A, { widths: [9, 16, 10, 8, 22, 30, 24, 40, 16, 46, 10] })], ['Fiches', sheetXML(B, { widths: [9, 16, 10, 8, 22, 12, 18, 80] })], ['Synthèse', sheetXML(S, { widths: [60, 15, 15, 15, 15, 12], filter: false, freeze: false, styles: () => XS.def })]], [[0, A], [1, B]]);
-  download(blob, projFile('_index_fiches.xlsx')); toast(`Excel : ${X.length} désordres avec leur page.`);
+  download(blob, projFile('_index_' + RF.kind + '.xlsx')); toast(`Excel : ${X.length} désordres avec leur page.`);
 }
 document.addEventListener('keydown', e => { if (!RF.pdf || $('rfVue').hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); $('rfNext').click(); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); $('rfPrev').click(); } else if (e.key === 'Escape') rfFermer(); });
 
