@@ -161,6 +161,8 @@ body.scr-diag .sigfoot{display:none}
 .vpins{position:absolute;top:0;right:0;bottom:0;left:0}
 .pin{position:absolute;transform:translate(-50%,calc(-100% - 10px)) scale(var(--pinS,1));transform-origin:50% calc(100% + 10px);min-width:var(--pin);height:var(--pin);padding:0 3px;border-radius:calc(var(--pin) / 2);border:2px solid #fff;box-shadow:0 1px 4px #0007;display:flex;align-items:center;justify-content:center;font:800 calc(var(--pin) * .46)/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:-.3px;cursor:pointer;user-select:none;touch-action:none;z-index:2;background:var(--c);color:var(--ci)}
 .pin span{pointer-events:none}
+.pin.two{flex-direction:column;height:auto;min-width:0;padding:2px 4px;border-radius:7px;font-size:calc(var(--pin) * .5);line-height:1.08;letter-spacing:-.2px;white-space:nowrap}
+.pin.two::before{bottom:-14px;width:0;height:0;margin-left:-6px;background:none;border:6px solid transparent;border-top-color:var(--c);border-radius:0;transform:none}
 .pin::before,.rpin::before{content:'';position:absolute;left:50%;bottom:-7px;width:14px;height:14px;margin-left:-7px;background:inherit;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg);border-bottom-right-radius:3px;z-index:-1}
 .pin.dashed::before{border-style:dashed}
 .pin.sA,.lpin.sA,.fpin.sA{--c:var(--sA);--ci:var(--iA)}.pin.sB,.lpin.sB,.fpin.sB{--c:var(--sB);--ci:var(--iB)}.pin.sC,.lpin.sC,.fpin.sC{--c:var(--sC);--ci:var(--iC)}.pin.sD,.lpin.sD,.fpin.sD{--c:var(--sD);--ci:var(--iD)}.pin.sQ,.lpin.sQ,.fpin.sQ{--c:var(--sQ);--ci:var(--iQ)}
@@ -1244,6 +1246,8 @@ function numShort(o) {
   const t = raw.replace(/^0+(?=\d)/, '');
   return /^\d+$/.test(t) ? t.padStart(2, '0') : (raw || '?');
 }
+/* Texte dans la pastille : code complet sur deux lignes (plan), étage + numéro (façade) */
+function pinLines(o, which) { if (st.settings.pinLabel !== 'code') return [pinLabel(o)]; const t = o.code.split('-'); if (t.length < 3) return [o.code]; return which === 'elev' ? [o.level, String(o.num)] : [t.slice(0, 2).join('-'), t.slice(2).join('-')]; }
 function pinLabel(o) { const m = st.settings.pinLabel; if (m === 'code') return o.code; if (m === 'face-num') return o.facade + numShort(o); return numShort(o); }
 
 /* ---------------- géométrie et calage ---------------- */
@@ -1353,7 +1357,7 @@ function pinsFor(which, key) {
     if (which === 'plan' ? o.level !== key : o.facade !== key) continue;
     const p = o[which]; if (!p) continue;
     const labels = (o.disorders || []).map(d => typeOf(d.typeId).label);
-    out.push({ id: o.id, x: p.x, y: p.y, label: pinLabel(o), sev: sevOf(o), selected: o.id === selectedId, dashed: o.src[which] === 'auto' && !isCal(o.level, o.facade), title: `${o.code} — ${labels.join(', ') || 'aucun désordre saisi'}${o.src[which] === 'auto' && !isCal(o.level, o.facade) ? ' (position indicative)' : ''}` });
+    out.push({ id: o.id, x: p.x, y: p.y, label: pinLabel(o), lines: pinLines(o, which), sev: sevOf(o), selected: o.id === selectedId, dashed: o.src[which] === 'auto' && !isCal(o.level, o.facade), title: `${o.code} — ${labels.join(', ') || 'aucun désordre saisi'}${o.src[which] === 'auto' && !isCal(o.level, o.facade) ? ' (position indicative)' : ''}` });
   }
   return out.sort((a, b) => (a.selected ? 1 : 0) - (b.selected ? 1 : 0));
 }
@@ -1695,7 +1699,7 @@ class Viewer {
     if (w <= g.W) this.pan.x = (g.W - w) / 2 - g.left; else this.pan.x = clamp(this.pan.x, g.W - m - g.left - w, m - g.left);
     if (h <= g.H) this.pan.y = (g.H - h) / 2 - g.top; else this.pan.y = clamp(this.pan.y, g.H - m - g.top - h, m - g.top);
     this.stage.style.transform = `translate(${this.pan.x}px,${this.pan.y}px) scale(${this.z})`;
-    this.stage.style.setProperty('--inv', String(1 / this.z)); { const k = Math.min(1, Math.max(.55, g.bw * this.z / 800)); this.stage.style.setProperty('--pinS', String(k / this.z)); this.stage.style.setProperty('--pinL', String(1.3 * k / this.z)); }
+    this.stage.style.setProperty('--inv', String(1 / this.z)); { const k = st && st.settings.pinLabel === 'code' ? Math.min(1.35, Math.max(.55, g.bw * this.z / 2000)) : Math.min(1, Math.max(.55, g.bw * this.z / 800)); this.stage.style.setProperty('--pinS', String(k / this.z)); this.stage.style.setProperty('--pinL', String(1.3 * k / this.z)); }
     this.stage.style.setProperty('--sw', String(1000 / g.bw / this.z));
     if (this.o.onView) this.o.onView(this);
   }
@@ -1725,7 +1729,7 @@ class Viewer {
   docPoint(cx, cy) { const r = this.stage.getBoundingClientRect(); return { x: (cx - r.left) / (r.width || 1), y: (cy - r.top) / (r.height || 1) }; }
   hostPoint(cx, cy) { const r = this.host.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top }; }
   setPins(list) {
-    this.pinsEl.innerHTML = list.map(p => `<div class="pin s${sevCls(p.sev)}${p.selected ? ' sel' : ''}${p.dashed ? ' dashed' : ''}" data-id="${esc(p.id)}" style="left:${(p.x * 100).toFixed(3)}%;top:${(p.y * 100).toFixed(3)}%" title="${esc(p.title)}"><span>${esc(p.label)}</span></div>`).join('');
+    this.pinsEl.innerHTML = list.map(p => `<div class="pin s${sevCls(p.sev)}${p.selected ? ' sel' : ''}${p.dashed ? ' dashed' : ''}${p.lines && p.lines.length > 1 ? ' two' : ''}" data-id="${esc(p.id)}" style="left:${(p.x * 100).toFixed(3)}%;top:${(p.y * 100).toFixed(3)}%" title="${esc(p.title)}">${(p.lines || [p.label]).map(t => `<span>${esc(t)}</span>`).join('')}</div>`).join('');
   }
   setOverlay(svgInner, labelsHTML) { this.over.innerHTML = svgInner || ''; this.labels.innerHTML = labelsHTML || ''; }
   _busy(on) {
@@ -3700,17 +3704,17 @@ async function sheetCanvas(which, key) {
   const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, band, W, H);
   ctx.fillStyle = st.brand.color || '#273583'; ctx.fillRect(0, 0, W, band); ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(band * 0.45)}px system-ui,Arial,sans-serif`; ctx.textBaseline = 'middle';
   ctx.fillText(`${which === 'plan' ? 'Plan ' + levelName(key) : 'Élévation ' + faceName(key) + ' (' + key + ')'} — ${st.project}`, band * 0.4, band / 2);
-  const dia = Math.max(W, H) * 0.0135 * (st.settings.pinSize || 22) / 22;
+  const dia = Math.max(W, H) * 0.0135 * (st.settings.pinSize || 22) / 22 * (st.settings.pinLabel === 'code' ? .8 : 1);
   for (const o of st.observations) {
     if ((which === 'plan' ? o.level !== key : o.facade !== key) || !o[which]) continue;
-    const s = sevOf(o), x = o[which].x * W, y = band + o[which].y * H, lab = pinLabel(o);
-    ctx.font = `800 ${Math.round(dia * 0.46)}px system-ui,Arial,sans-serif`; const w = Math.max(dia, ctx.measureText(lab).width + dia * 0.5);
-    const tail = dia * 0.4, cy = y - tail - dia / 2 + dia * 0.05;
-    ctx.beginPath(); ctx.moveTo(x - dia * 0.3, cy + dia * 0.3); ctx.lineTo(x, y); ctx.lineTo(x + dia * 0.3, cy + dia * 0.3); ctx.closePath(); ctx.fillStyle = SEV[s]; ctx.fill(); ctx.lineWidth = dia * 0.1; ctx.strokeStyle = '#fff'; ctx.stroke();
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, cy - dia / 2, w, dia, dia / 2) : ctx.arc(x, cy, dia / 2, 0, Math.PI * 2);
+    const s = sevOf(o), x = o[which].x * W, y = band + o[which].y * H, lines = pinLines(o, which), two = lines.length > 1, hh = two ? dia * 1.2 : dia, rr = two ? dia * .28 : dia / 2;
+    ctx.font = `800 ${Math.round(dia * 0.46)}px system-ui,Arial,sans-serif`; const w = two ? Math.max(...lines.map(t => ctx.measureText(t).width)) + dia * .4 : Math.max(dia, ctx.measureText(lines[0]).width + dia * 0.5);
+    const tail = dia * 0.4, cy = y - tail - hh / 2 + dia * 0.05;
+    ctx.beginPath(); ctx.moveTo(x - dia * 0.3, cy + hh / 2 - dia * 0.2); ctx.lineTo(x, y); ctx.lineTo(x + dia * 0.3, cy + hh / 2 - dia * 0.2); ctx.closePath(); ctx.fillStyle = SEV[s]; ctx.fill(); ctx.lineWidth = dia * 0.1; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, cy - hh / 2, w, hh, rr) : ctx.arc(x, cy, dia / 2, 0, Math.PI * 2);
     ctx.fillStyle = SEV[s]; ctx.fill(); ctx.lineWidth = dia * 0.1; ctx.strokeStyle = '#fff'; if (o.src[which] === 'auto' && !isCal(o.level, o.facade)) ctx.setLineDash([dia * 0.15, dia * 0.1]); ctx.stroke(); ctx.setLineDash([]);
     ctx.lineWidth = 1; ctx.strokeStyle = '#3e5368'; ctx.stroke();
-    ctx.fillStyle = SEV_INK[s]; ctx.textAlign = 'center'; ctx.fillText(lab, x, cy + dia * 0.02); ctx.textAlign = 'start';
+    ctx.fillStyle = SEV_INK[s]; ctx.textAlign = 'center'; if (two) { ctx.fillText(lines[0], x, cy - dia * .25); ctx.fillText(lines[1], x, cy + dia * .27); } else ctx.fillText(lines[0], x, cy + dia * 0.02); ctx.textAlign = 'start';
   }
   return cv;
 }
