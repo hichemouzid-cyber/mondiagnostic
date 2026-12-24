@@ -138,9 +138,46 @@ function index(o, f, all, pageOf) {
     y += Math.ceil(q.length / cols) * rh + 2.6;
   }
 }
+/* ---- page de garde, présentation, sommaire ---- */
+const BLEU = '#273583';
+function para(o, txt, x, y, w, sz, col) { for (const l of String(txt || '').split(/\n+/)) for (const q of o.wrap(l, w - 2, sz)) { o.t(q, x, y, sz, false, col || C.navy); y += sz * PT * 1.42; } return y; }
+const nomProjet = p => { const m = String(p || '').match(/^(\d{5,})\s*[-–]?\s*(.+)$/); return m ? [m[2], m[1]] : [p, '']; };
+async function garde(o, all, faces, titre) {
+  const D = o.D, d = o.d, I = D.info || {}, [nom, ref] = nomProjet(D.project), logo = D.logo && await D.logo();
+  if (logo) { const r = logo.naturalWidth / logo.naturalHeight; let h = 17, w = h * r; if (w > 62) { w = 62; h = w / r; } const c = document.createElement('canvas'); c.width = Math.min(1000, logo.naturalWidth || 800); c.height = Math.round(c.width / r); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(logo, 0, 0, c.width, c.height); d.addImage(c.toDataURL('image/png'), 'PNG', M, 14, w, h); } else o.t(D.company, M, 24, 15, true, BLEU);
+  o.r(M, 46, 1.6, 36, BLEU); o.t(I.titre || 'Diagnostic des façades', M + 7, 52, 13, false, BLEU); let sz = 34; while (o.tw(nom, sz, true) > IW - 8 && sz > 16) sz--; o.t(nom, M + 7, 67, sz, true, BLEU); o.t(titre, M + 7, 79.5, 15, false, C.mut);
+  const f = faces.slice().sort((x, y) => all.filter(q => q.facade === y.code).length - all.filter(q => q.facade === x.code).length)[0], im = f && await cadre(o, 'elev', f.code, all.filter(q => q.facade === f.code && q.elev));
+  if (im) { let w = IW, h = w / im.r; if (h > 98) { h = 98; w = h * im.r; } d.addImage(im.u, 'JPEG', M + (IW - w) / 2, 92, w, h, undefined, 'FAST'); }
+  let y = 204; const R = [['Maître d’ouvrage', I.client], ['Adresse', I.address], ['Affaire', I.reference || ref], ['Relevé', I.inspectors], ['Rédaction', I.author], ['Édition', D.date || new Date().toLocaleDateString('fr-FR')]].filter(r => r[1]);
+  for (const [k, v] of R) { o.t(k, M + 2, y + 5.2, 10, false, C.mut); o.wrap(v, IW - 52, 10.5, true).slice(0, 2).forEach((l, i) => o.t(l, M + 48, y + 5.2 + i * 4.6, 10.5, true)); y += 8.4; d.setDrawColor(C.line); d.setLineWidth(.25); d.line(M, y, M + IW, y); }
+}
+function presentation(o, all, complet) {
+  const D = o.D, I = D.info || {}; header(o, 'Présentation', 'Le diagnostic et la façon de lire ce rapport'); let y = 38; const H2 = t => { o.t(t, M, y, 12.5, true, BLEU); y += 6; };
+  if (I.mission || I.building || I.methodology) { H2('La mission'); for (const t of [I.mission, I.building, I.methodology]) if (t) y = para(o, t, M, y, IW, 9.8) + 1.6; y += 4; }
+  H2('Le code d’une pastille'); y = para(o, 'Chaque châssis est identifié par une pastille unique. La même pastille renvoie à la même fiche sur le plan, sur la façade et dans ce rapport.', M, y, IW, 9.8) + 1;
+  const ex = all.find(q => /^O-N05-OA-084$/.test(q.code)) || all.find(q => q.disorders.length) || all[0], pt = ex.code.split('-'); if (pt.length === 4) { const B = [['Façade', pt[0], D.face(ex.facade)], ['Niveau', pt[1], 'Étage ' + (+pt[1].replace(/\D/g, '') || 'rez-de-chaussée')], ['Type', pt[2], D.kindLabel(ex.kind) || ex.kind], ['Numéro', pt[3], 'Trame de la façade']], w = (IW - 12) / 4; B.forEach((b, i) => { const x = M + i * (w + 4); o.r(x, y, w, 23, C.blue, 2.5); o.t(b[0], x + w / 2, y + 5.4, 8.6, false, C.mut, 'center'); o.t(b[1], x + w / 2, y + 13.6, 17, true, BLEU, 'center'); o.t(b[2], x + w / 2, y + 19.6, 8.8, false, C.navy, 'center'); }); y += 27; }
+  const kinds = [...new Set(all.map(q => q.kind))].map(k => `${k} : ${(D.kindLabel(k) || k).toLowerCase()}`).join('   ·   '); y = para(o, kinds, M, y + 1, IW, 8, C.mut) + 5;
+  H2('Les indices de gravité'); y = para(o, 'Chaque désordre a son indice. La pastille prend la couleur de l’indice le plus élevé.', M, y, IW, 9.8) + 1; for (const k of 'DCBA') { const l = o.wrap((D.sevDesc || {})[k] || '', IW - 48, 9.6), h = Math.max(8.6, l.length * 4.4 + 4); o.r(M, y, 40, h, SV[k][0], 2); o.t(`${k}   ${SV[k][2]}`, M + 5, y + h / 2 + 1.3, 10.5, true, SV[k][1]); l.forEach((q, i) => o.t(q, M + 45, y + h / 2 + 1.3 - (l.length - 1) * 2.2 + i * 4.4, 9.6)); y += h + 1.8; } y += 5;
+  H2('Se déplacer dans le PDF'); for (const t of [complet ? 'Sur un plan ou une façade, cliquer sur une pastille ouvre sa fiche.' : 'Sur un plan ou une façade, cliquer sur une pastille ouvre ses désordres.', complet ? 'Sur une fiche, « Plan », « Façade » et « Index » ramènent au dessin ou à la liste.' : 'Dans la liste, « plan » et « façade » ramènent au dessin.', 'En haut des dessins, les boutons passent d’une façade ou d’un étage à l’autre.']) { o.d.setFillColor(BLEU); o.d.circle(M + 1.5, y - 1.2, .8, 'F'); y = para(o, t, M + 5, y, IW - 5, 9.8) + .8; }
+}
+function sommaire(o, all, faces, lvls, to, complet) {
+  const D = o.D; header(o, 'Sommaire', 'Cliquer sur une ligne pour y aller'); let y = 38; const pg = k => (to.get(k) || [0])[0];
+  const row = (t, k, sub) => { const n = pg(k); if (!n) return; o.t(t, M + (sub ? 8 : 0), y + 4.6, sub ? 10.4 : 11.6, !sub, sub ? C.navy : BLEU); o.t(n, M + IW, y + 4.6, 10.4, true, C.navy, 'right'); const a = M + (sub ? 8 : 0) + o.tw(t, sub ? 10.4 : 11.6, !sub) + 3, b = M + IW - 9; o.d.setDrawColor('#C5CFDD'); o.d.setLineWidth(.2); o.d.setLineDashPattern([.5, 1.2], 0); if (b > a) o.d.line(a, y + 4.4, b, y + 4.4); o.d.setLineDashPattern([], 0); lk(o, M, y, IW, 6.6, k); y += sub ? 6.4 : 8; }, tit = t => { y += 3; o.t(t, M, y + 4.6, 11.6, true, BLEU); y += 7.4; };
+  row('Présentation', 'X:pre'); row('Synthèse', 'X:syn'); if (pg('E:' + faces[0].code) && (complet ? to.has('E:' + faces[0].code) : true)) { tit('Façades avec les pastilles'); for (const f of faces) row('Façade ' + f.label.toLowerCase(), 'E:' + f.code, 1); }
+  if (pg('P:' + lvls[0])) { tit('Plans avec les pastilles'); const w = IW / 6; lvls.forEach((l, i) => { const x = M + (i % 6) * w, yy = y + Math.floor(i / 6) * 9; o.r(x, yy, w - 2.5, 7, C.blue, 1.6); o.t(l, x + 3, yy + 4.8, 9.8, true, BLEU); o.t('p. ' + pg('P:' + l), x + w - 5, yy + 4.8, 8.8, false, C.mut, 'right'); lk(o, x, yy, w - 2.5, 7, 'P:' + l); }); y += Math.ceil(lvls.length / 6) * 9; }
+  tit(complet ? 'Fiches, une par page' : 'Liste des désordres'); for (const f of faces) { const L = all.filter(q => q.facade === f.code), n = L.reduce((q, z) => q + z.disorders.length, 0); if (complet) row(`Façade ${f.label.toLowerCase()} : synthèse, index et fiches (${n} désordres)`, 'S:' + f.code, 1); else { const l0 = lvls.find(l => to.has('L:' + f.code + l)); if (l0) row(`Façade ${f.label.toLowerCase()} (${n} désordres)`, 'L:' + f.code + l0, 1); } }
+  /* familles */
+  const fam = {}; all.forEach(q => q.disorders.forEach(e => { const t = D.typeOf(e.typeId), k = split(t.group)[0]; ((fam[k] = fam[k] || {})[t.label] = (fam[k][t.label] || 0) + 1); })); const T = Object.entries(fam).map(([k, v]) => [k, Object.entries(v).sort((p, q) => q[1] - p[1]), Object.values(v).reduce((p, q) => p + q, 0)]).sort((p, q) => q[2] - p[2]);
+  y += 5; o.t('Les familles de désordres', M, y + 4.6, 11.6, true, BLEU); y += 8.4; for (const [k, v, n] of T) { const l = o.wrap(v.map(e => e[0]).join(', '), IW - 68, 8.8), h = Math.max(7.6, l.length * 3.9 + 3.4); if (y + h > BOT) break; o.r(M, y, 60, h, FAM[k] || '#E3E8EE', 1.8); o.t(k, M + 3.5, y + h / 2 + 1.2, 9.2, true); o.t(n, M + 57, y + h / 2 + 1.2, 9.2, true, C.navy, 'right'); l.forEach((q, i) => o.t(q, M + 64, y + h / 2 + 1.2 - (l.length - 1) * 1.95 + i * 3.9, 8.8)); y += h + 1.6; }
+}
+async function debut(o, all, faces, lvls, reg, out, dry, titre, complet) {
+  if (!dry) await garde(o, all, faces, titre); out.push(['Page de garde', 1, 0]); o.page(); reg('X:pre', o.n, 0); out.push(['Présentation', o.n, 0]); if (!dry) presentation(o, all, complet); o.page(); const ns = o.n; reg('X:som', ns, 0); out.push(['Sommaire', ns, 0]); o.page(); return ns;
+}
+function finSommaire(o, ns, all, faces, lvls, to, complet) { const n = o.n; o.n = ns; o.d.setPage(ns); sommaire(o, all, faces, lvls, to, complet); o.n = n; }
+
 /* ---- rapport complet : synthèse, plans, puis par façade : synthèse, index, dessin, une fiche par page ---- */
 function pied(o, big) {
-  const d = o.d, N = o.n, D = o.D; for (let p = 1; p <= N; p++) { d.setPage(p); const b = big.has(p), w = b ? 420 : W, h = b ? 297 : H; d.setDrawColor(C.line); d.setLineWidth(.25); d.line(M, h - 12.5, w - M, h - 12.5); o.t(D.company, M, h - 8, 8, false, C.mut); o.t(D.project, w / 2, h - 8, 8, false, C.mut, 'center'); o.t(`Page ${p} / ${N}`, w - M, h - 8, 8.6, true, C.navy, 'right'); }
+  const d = o.d, N = o.n, D = o.D; for (let p = 2; p <= N; p++) { d.setPage(p); const b = big.has(p), w = b ? 420 : W, h = b ? 297 : H; d.setDrawColor(C.line); d.setLineWidth(.25); d.line(M, h - 12.5, w - M, h - 12.5); o.t(D.company, M, h - 8, 8, false, C.mut); o.t(D.project, w / 2, h - 8, 8, false, C.mut, 'center'); o.t(`Page ${p} / ${N}`, w - M, h - 8, 8.6, true, C.navy, 'right'); }
 }
 function lier(o, to) { let n = 0; for (const [p, x, y, w, h, k] of o.links) { const q = to.get(k); if (!q) continue; o.d.setPage(p); o.d.link(x, y, w, h, q[1] > 40 ? { pageNumber: q[0], magFactor: 'XYZ', top: q[1] - 6 } : { pageNumber: q[0], magFactor: 'Fit' }); n++; } return n; }
 function signets(o, out, titre) { let par = null; for (const [t, p, k] of out) { const n = o.d.outline.add(k ? par : null, t, { pageNumber: p }); if (!k) par = n; } o.d.setProperties({ title: titre, author: o.D.company }); o.d.setDisplayMode('fullpage', 'single', 'UseOutlines'); }
@@ -148,8 +185,8 @@ async function build(D, opt) {
   const P = opt.progress || (() => {}), all = D.list, solo = x => x.disorders.length || (x.general && x.general.photoIds.length) || x.description, tot = all.filter(solo).length;
   const faces = D.facades.filter(f => all.some(x => x.facade === f.code)), lvls = D.levels.map(l => l.code).filter(c => all.some(x => x.level === c));
   const run = async (pageOf, dry) => {
-    const o = new Out(D, opt), to = new Map(), out = [], big = new Set(), pages = new Map(), reg = k => to.set(k, [o.n, 0]), a3 = () => { o.d.addPage('a3', 'landscape'); o.n++; big.add(o.n); }; let done = 0;
-    reg('X:syn'); out.push(['Synthèse', 1, 0]); if (!dry) synGen(o, all, faces, lvls, 'Rapport de diagnostic');
+    const o = new Out(D, opt), to = new Map(), out = [], big = new Set(), pages = new Map(), reg = (k, n) => to.set(k, [n || o.n, 0]), a3 = () => { o.d.addPage('a3', 'landscape'); o.n++; big.add(o.n); }; let done = 0;
+    const ns = await debut(o, all, faces, lvls, reg, out, dry, 'Rapport complet', true); reg('X:syn'); out.push(['Synthèse', o.n, 0]); if (!dry) synGen(o, all, faces, lvls, 'Synthèse du diagnostic');
     if (opt.elevs !== false) for (const f of faces) { a3(); reg('E:' + f.code); if (f === faces[0]) out.push(['Tout le bâtiment : façades', o.n, 0]); out.push(['Façade ' + f.label, o.n, 1]); if (!dry) await planche(o, 'elev', f.code, all, faces, lvls, 'sa fiche'); }
     if (opt.plans !== false) for (const l of lvls) { a3(); reg('P:' + l); if (l === lvls[0]) out.push(['Tout le bâtiment : plans', o.n, 0]); out.push(['Plan ' + l, o.n, 1]); if (!dry) await planche(o, 'plan', l, all, faces, lvls, 'sa fiche'); }
     for (const f of faces) {
@@ -159,7 +196,7 @@ async function build(D, opt) {
       let lv = ''; for (const ob of L.filter(solo)) { o.page(); reg('D:' + ob.id); pages.set(ob.id, o.n); if (lv !== ob.level) { lv = ob.level; out.push(['Niveau ' + lv, o.n, 1]); } if (!dry) { await fiche(o, ob); P(++done, tot); } }
       L.filter(x => !solo(x)).forEach(x => pages.set(x.id, -pi));
     }
-    return { o, to, out, big, pages };
+    if (!dry) finSommaire(o, ns, all, faces, lvls, to, true); return { o, to, out, big, pages };
   };
   const a = await run(new Map(), true), { o, to, out, big, pages } = await run(new Map([...a.pages].filter(([, v]) => v > 0)), false);
   pied(o, big); const nl = lier(o, to); signets(o, out, D.project); return { doc: o.d, pages, count: o.n, outline: out, links: nl };
@@ -180,7 +217,7 @@ async function cadre(o, which, key, pins) { /* recadre le plan : enlève le blan
   return { u: cv.toDataURL('image/jpeg', .86), r: sw / sh, b };
 }
 function navA3(o, D, faces, lvls, cur) {
-  let x = 12; x += btn(o, 'Synthèse', x, 21, 'X:syn', false) + 5; o.t(FACETXT, x, 25.2, 8.6, false, C.mut); x += 14.5; for (const f of faces) x += btn(o, f.label, x, 21, 'E:' + f.code, cur === 'E:' + f.code); x += 5; o.t(ETXT, x, 25.2, 8.6, false, C.mut); x += 13; for (const l of lvls) x += btn(o, l, x, 21, 'P:' + l, cur === 'P:' + l);
+  let x = 12; x += btn(o, 'Sommaire', x, 21, 'X:som', false); x += btn(o, 'Synthèse', x, 21, 'X:syn', false) + 5; o.t(FACETXT, x, 25.2, 8.6, false, C.mut); x += 14.5; for (const f of faces) x += btn(o, f.label, x, 21, 'E:' + f.code, cur === 'E:' + f.code); x += 5; o.t(ETXT, x, 25.2, 8.6, false, C.mut); x += 13; for (const l of lvls) x += btn(o, l, x, 21, 'P:' + l, cur === 'P:' + l);
   let xr = 408; for (const k of '?ABCD') { const tx = k === '?' ? 'Aucun désordre' : `${k} ${SV[k][2]}`; xr -= o.tw(tx, 8.4); o.t(tx, xr, 25.2, 8.4, false, C.mut); xr -= 5.4; o.r(xr, 22, 4, 4, SV[k][0], .8, '#7D8CA3'); xr -= 5; }
 }
 async function planche(o, which, key, all, faces, lvls, quoi) {
@@ -190,12 +227,22 @@ async function planche(o, which, key, all, faces, lvls, quoi) {
   const im = await cadre(o, which, key, L); if (!im) return; const aw = PW - 24, ah = PH - 32 - 14; let w = aw, h = w / im.r; if (h > ah) { h = ah; w = h * im.r; } const x0 = 12 + (aw - w) / 2, y0 = 31 + (ah - h) / 2;
   d.addImage(im.u, 'JPEG', x0, y0, w, h, undefined, 'FAST');
   const pos = L.map(ob => ({ ob, s: D.sevOf(ob), x: x0 + (ob[which].x - im.b[0]) / (im.b[2] - im.b[0]) * w, y: y0 + (ob[which].y - im.b[1]) / (im.b[3] - im.b[1]) * h })).sort((a, b) => RK[a.s] - RK[b.s]);
-  /* pastille = code complet sur deux lignes : façade-étage / type-numéro */
-  const nn = pos.map(p => Math.min(99, ...pos.filter(q => q !== p && Math.abs(p.y - q.y) < 5).map(q => Math.abs(p.x - q.x)))).sort((a, b) => a - b), dm = nn[Math.floor(nn.length * .12)] || 99;
-  const cut = c => { const t = c.split('-'); return t.length > 2 ? [t.slice(0, 2).join('-'), t.slice(2).join('-')] : [c, '']; }, lab = new Map(pos.map(p => [p, which === 'elev' ? [p.ob.level, String(p.ob.num)] : cut(p.ob.code)])) /* façade : étage + numéro, en plus gros */, wmax = f => Math.max(...pos.map(p => Math.max(o.tw(lab.get(p)[0], f, true), o.tw(lab.get(p)[1], f, true))));
-  let fs = which === 'elev' ? 10 : 8.6; const lim = Math.max(8.2, Math.min(14, dm - .5)); while (fs > 5.6 && wmax(fs) + 1.7 > lim) fs -= .1; const pw = wmax(fs) + 1.7, lh = fs * PT * 1.04, ph = lh * 2 + 1.1;
-  for (let t = 0; t < 40; t++) { let mv = false; for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) { const p = pos[i], q = pos[j]; if (Math.abs(p.x - q.x) < pw - .05 && Math.abs(p.y - q.y) < ph + .15) { const up = p.y <= q.y ? 1 : -1, m = (ph + .2 - Math.abs(p.y - q.y)) / 2; p.y -= up * m; q.y += up * m; mv = true; } } if (!mv) break; }
-  for (const p of pos) { const z = p.ob.disorders.length, sv = SV[p.s], [l1, l2] = lab.get(p), col = z ? sv[1] : C.mut; d.setLineWidth(.3); d.setDrawColor(z ? '#213350' : '#9AA7B8'); d.setFillColor(sv[0]); d.roundedRect(p.x - pw / 2, p.y - ph / 2, pw, ph, 1.5, 1.5, 'FD'); if (l2) { o.t(l1, p.x, p.y - .35, fs, true, col, 'center'); o.t(l2, p.x, p.y + lh - .35, fs, true, col, 'center'); } else o.t(l1, p.x, p.y + fs * PT * .36, fs, true, col, 'center'); lk(o, p.x - pw / 2, p.y - ph / 2, pw, ph, 'D:' + p.ob.id); }
+  /* étiquette écartée de la fenêtre et reliée par un fil : code complet (plan), étage + numéro (façade) */
+  const cut = c => { const t = c.split('-'); return t.length > 2 ? [t.slice(0, 2).join('-'), t.slice(2).join('-')] : [c, '']; }, lab = new Map(pos.map(p => [p, which === 'elev' ? [p.ob.level, String(p.ob.num)] : cut(p.ob.code)]));
+  const fs = which === 'elev' ? 6.6 : 6.4, pw = Math.max(0, ...pos.map(p => Math.max(o.tw(lab.get(p)[0], fs, true), o.tw(lab.get(p)[1], fs, true)))) + 1.6, lh = fs * PT * 1.05, ph = lh * 2 + 1;
+  const cx = pos.reduce((q, p) => q + p.x, 0) / (pos.length || 1), cy = pos.reduce((q, p) => q + p.y, 0) / (pos.length || 1);
+  for (const p of pos) { p.ax = p.x; p.ay = p.y; }
+  const col = pos.map(p => Math.min(99, ...pos.filter(q => q !== p && Math.abs(q.ax - p.ax) < 2 && Math.abs(q.ay - p.ay) > 5).map(q => Math.abs(q.ay - p.ay)))).sort((x, y) => x - y), pas = col[Math.floor(col.length / 2)] || 12;
+  for (const p of pos) {
+    if (which === 'elev') { p.y = p.ay - Math.max(ph / 2 + 1.6, Math.min(8, pas * .53)); continue; }
+    const v = pos.filter(q => q !== p).map(q => [Math.hypot(q.ax - p.ax, q.ay - p.ay), q]).sort((x, y) => x[0] - y[0]).slice(0, 3).filter(q => q[0] < 45).map(q => q[1]); let nx = 0, ny = -1;
+    if (v.length) { let xx = 0, xy = 0, yy = 0; for (const q of v) { const e = q.ax - p.ax, g2 = q.ay - p.ay, l = Math.hypot(e, g2) || 1; xx += e * e / l / l; xy += e * g2 / l / l; yy += g2 * g2 / l / l; } const t = .5 * Math.atan2(2 * xy, xx - yy); nx = -Math.sin(t); ny = Math.cos(t); }
+    if (nx * (cx - p.ax) + ny * (cy - p.ay) < 0) { nx = -nx; ny = -ny; } const L = Math.abs(nx) * pw / 2 + Math.abs(ny) * ph / 2 + 5.2; p.x = p.ax + nx * L; p.y = p.ay + ny * L;
+  }
+  const mx = 1, my = .7; for (let t = 0; t < 80; t++) { let mv = false; for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) { const p = pos[i], q = pos[j], ex = pw + mx - Math.abs(p.x - q.x), ey = ph + my - Math.abs(p.y - q.y); if (ex > .02 && ey > .02) { mv = true; if (ex < ey) { const g3 = (p.x <= q.x ? 1 : -1) * ex / 2; p.x -= g3; q.x += g3; } else { const g3 = (p.y <= q.y ? 1 : -1) * ey / 2; p.y -= g3; q.y += g3; } } } if (!mv) break; }
+  d.setLineWidth(.28); for (const p of pos) { d.setDrawColor(p.ob.disorders.length ? '#213350' : '#8D9BAE'); d.line(p.ax, p.ay, p.x, p.y); }
+  for (const p of pos) { d.setLineWidth(.25); d.setDrawColor('#213350'); d.setFillColor(SV[p.s][0]); d.circle(p.ax, p.ay, .85, 'FD'); }
+  for (const p of pos) { const z = p.ob.disorders.length, [l1, l2] = lab.get(p), c = z ? SV[p.s][1] : C.mut; d.setLineWidth(.22); d.setDrawColor(z ? '#213350' : '#9AA7B8'); d.setFillColor(SV[p.s][0]); d.roundedRect(p.x - pw / 2, p.y - ph / 2, pw, ph, 1.1, 1.1, 'FD'); if (l2) { o.t(l1, p.x, p.y - .3, fs, true, c, 'center'); o.t(l2, p.x, p.y + lh - .35, fs, true, c, 'center'); } else o.t(l1, p.x, p.y + fs * PT * .36, fs, true, c, 'center'); lk(o, p.x - pw / 2, p.y - ph / 2, pw, ph, 'D:' + p.ob.id); }
 }
 function synGen(o, all, faces, lvls, titre) {
   const D = o.D, dis = all.flatMap(x => x.disorders.map(d => ({ o: x, d }))), sev = { A: 0, B: 0, C: 0, D: 0, '?': 0 }; all.forEach(x => sev[D.sevOf(x)]++);
@@ -222,11 +269,11 @@ function liste(o, all, faces, lvls, reg) {
 }
 async function buildExpress(D, opt) {
   const P = opt.progress || (() => {}), all = D.list, faces = D.facades.filter(f => all.some(x => x.facade === f.code)), lvls = D.levels.map(l => l.code).filter(c => all.some(x => x.level === c)), o = new Out(D, opt), to = new Map(), out = [], big = new Set(), reg = (k, n, y) => to.set(k, [n, y]);
-  reg('X:syn', 1, 0); out.push(['Synthèse', 1, 0]); synGen(o, all, faces, lvls); const T = faces.length + lvls.length; let i = 0; const a3 = () => { o.d.addPage('a3', 'landscape'); o.n++; big.add(o.n); };
+  const ns = await debut(o, all, faces, lvls, reg, out, false, 'Rapport express', false); reg('X:syn', o.n, 0); out.push(['Synthèse', o.n, 0]); synGen(o, all, faces, lvls, 'Synthèse du diagnostic'); const T = faces.length + lvls.length; let i = 0; const a3 = () => { o.d.addPage('a3', 'landscape'); o.n++; big.add(o.n); };
   if (opt.elevs !== false) for (const f of faces) { a3(); reg('E:' + f.code, o.n, 0); out.push(['Façade ' + f.label, o.n, i ? 1 : 1]); await planche(o, 'elev', f.code, all, faces, lvls); P(++i, T); }
   if (opt.plans !== false) for (const l of lvls) { a3(); reg('P:' + l, o.n, 0); out.push(['Plan ' + l, o.n, 1]); await planche(o, 'plan', l, all, faces, lvls); P(++i, T); }
   const p0 = o.n + 1; liste(o, all, faces, lvls, reg); out.push(['Liste des désordres', p0, 0]);
-  pied(o, big); const nl = lier(o, to), pages = new Map(all.map(x => { const q = to.get('D:' + x.id) || to.get('P:' + x.level) || [1]; return [x.id, to.has('D:' + x.id) ? q[0] : -q[0]]; }));
+  finSommaire(o, ns, all, faces, lvls, to, false); pied(o, big); const nl = lier(o, to), pages = new Map(all.map(x => { const q = to.get('D:' + x.id) || to.get('P:' + x.level) || [1]; return [x.id, to.has('D:' + x.id) ? q[0] : -q[0]]; }));
   signets(o, out, D.project + ' - rapport express'); return { doc: o.d, pages, count: o.n, outline: out, links: nl };
 }
 g.RapportPDF = { build, buildExpress, split, net };

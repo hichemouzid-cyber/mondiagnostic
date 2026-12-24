@@ -3496,9 +3496,9 @@ function installPageStyle(sheet) {
 const RF = { pdf: null, blob: null, pages: null, out: [], list: [], n: 1, stop: false, busy: 0 };
 const loadScript = src => new Promise((r, j) => { if (document.querySelector(`script[data-src="${src}"]`)) { r(); return; } const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = () => r(); s.onerror = () => { s.remove(); j(new Error('module PDF introuvable (connexion ?)')); }; document.head.appendChild(s); });
 const sortFiches = l => [...l].sort((a, b) => a.level.localeCompare(b.level, 'fr', { numeric: true }) || a.code.localeCompare(b.code, 'fr', { numeric: true }));
-const cleanLabel = s => s.replace(/^Cale d appui$/, "Cale d'appui");
+const cleanLabel = s => s.replace(/^Cale d appui$/, "Cale d'appui").replace(/^Contacteur de fuilleur$/, 'Contacteur de feuillure');
 function rfDossier(list, manque) {
-  return { project: st.project, company: brandCompany(), levels: st.levels, facades: st.facades, list, face: c => faceName(c), typeOf: id => { const t = typeOf(id); return { ...t, label: cleanLabel(t.label) }; }, sevOf, kindLabel,
+  const i = st.info || {}; return { info: { ...i, titre: /vitr/i.test(i.mission || '') ? 'Diagnostic des façades vitrées' : 'Diagnostic des façades' }, sevDesc: st.settings.sevDesc, logo: () => loadImg(brandLogo()).catch(() => null), project: st.project, company: brandCompany(), levels: st.levels, facades: st.facades, list, face: c => faceName(c), typeOf: id => { const t = typeOf(id); return { ...t, label: cleanLabel(t.label) }; }, sevOf, kindLabel,
     note: (f, L) => { const e = L.flatMap(o => o.disorders.filter(d => /^DSs/.test(d.id)).map(() => o.level)); return e.length ? `Dont ${e.length} désordres estimés au niveau ${[...new Set(e)].join(', ')}, non relevés sur place.` : ''; },
     docImg: (w, k) => { const d = st.docs[w][k]; return d ? loadImg(d.url).catch(() => null) : null; },
     photo: async id => {
