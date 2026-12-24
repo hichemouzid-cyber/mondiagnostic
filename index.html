@@ -730,6 +730,7 @@ body.appmode .toast{bottom:calc(22px + var(--nav))}
       </div>
       <div class="card"><h2>Identité graphique</h2>
         <div class="fld"><label>Entreprise</label><input data-bind="brand.company" placeholder="Nom affiché sur les rapports"></div>
+        <div class="fld"><label>Image de la page de garde du PDF (sinon, dessin de la façade)</label><div class="row"><img id="coverPrev" class="logoprev" alt="Image de la page de garde" hidden><button type="button" class="btn sm" id="coverPick">Choisir une image…</button><button type="button" class="btn sm warn" id="coverClear">Enlever</button></div><input class="inp" data-bind="info.coverCredit" placeholder="Source de l’image, ex. Vue aérienne : Google Maps" style="margin-top:6px" aria-label="Source de l’image"></div>
         <div class="fld"><label>Logo de l'entreprise (PNG ou JPG — Roux ingénierie par défaut)</label><div class="row"><img id="logoPrev" class="logoprev" alt="Logo" hidden><button type="button" class="btn sm" id="logoPick">Choisir un logo…</button><button type="button" class="btn sm warn" id="logoClear">Logo par défaut</button></div></div>
         <div class="fld"><label>Couleur des rapports</label><input type="color" data-bind="brand.color"></div>
         <p class="small">Le logo et la couleur apparaissent sur la page de garde et dans les en-têtes des rapports. Signature de pied de page : <b>© Ouzid Hicham — Chargé de projet en ingénierie</b>.</p>
@@ -965,7 +966,7 @@ body.appmode .toast{bottom:calc(22px + var(--nav))}
 <input type="file" id="repInput" accept="image/*" hidden>
 <input type="file" id="docInput" accept="application/pdf,.pdf,image/*" multiple hidden>
 <input type="file" id="jsonInput" accept="application/json,.json" hidden>
-<input type="file" id="logoInput" accept="image/*" hidden>
+<input type="file" id="logoInput" accept="image/*" hidden><input type="file" id="coverInput" accept="image/*" aria-label="Image de la page de garde" hidden>
 <div id="printRoot"></div>
 <div class="rf-vue" id="rfVue" role="dialog" aria-label="Aperçu du rapport" hidden></div>
 
@@ -2514,6 +2515,9 @@ let pdfjsLib = null;
 function bindPrep() {
   $('prepTabs').onclick = e => { const b = e.target.closest('[data-ptab]'); if (b) setPrepTab(b.dataset.ptab); };
   qsa('[data-bind]', $('screen-prep')).forEach(inp => inp.addEventListener('input', () => setBound(inp.dataset.bind, inp.value)));
+  $('coverPick').onclick = () => $('coverInput').click();
+  $('coverInput').onchange = e => onCover(e.target.files[0]);
+  $('coverClear').onclick = () => { st.info.cover = ''; save(); renderPrepProject(); };
   $('logoPick').onclick = () => $('logoInput').click();
   $('logoInput').onchange = e => onLogo(e.target.files[0]);
   $('logoClear').onclick = () => { st.brand.logo = null; save(); renderBrand(); renderPrepProject(); };
@@ -2626,7 +2630,12 @@ function setPrepTab(tab) {
 }
 function renderPrepProject() {
   qsa('[data-bind]', $('prep-projet')).forEach(inp => { if (inp !== document.activeElement) inp.value = getBound(inp.dataset.bind) ?? ''; });
-  const lp = $('logoPrev'); lp.src = brandLogo(); lp.hidden = false;
+  const lp = $('logoPrev'); lp.src = brandLogo(); lp.hidden = false; const cp = $('coverPrev'); cp.hidden = !st.info.cover; if (st.info.cover) cp.src = st.info.cover; $('coverClear').hidden = !st.info.cover;
+}
+async function onCover(file) {
+  $('coverInput').value = ''; if (!file) return;
+  try { const url = await blobURL(file), im = await loadImg(url), k = Math.min(1, 1700 / im.naturalWidth), cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, cv.width, cv.height); revokeURL(url);
+    st.info.cover = cv.toDataURL('image/jpeg', .76); save(); renderPrepProject(); toast('Image de la page de garde enregistrée.'); } catch (e) { toast('Image illisible.'); }
 }
 async function onLogo(file) {
   $('logoInput').value = ''; if (!file) return;
@@ -3498,7 +3507,7 @@ const loadScript = src => new Promise((r, j) => { if (document.querySelector(`sc
 const sortFiches = l => [...l].sort((a, b) => a.level.localeCompare(b.level, 'fr', { numeric: true }) || a.code.localeCompare(b.code, 'fr', { numeric: true }));
 const cleanLabel = s => s.replace(/^Cale d appui$/, "Cale d'appui").replace(/^Contacteur de fuilleur$/, 'Contacteur de feuillure');
 function rfDossier(list, manque) {
-  const i = st.info || {}; return { info: { ...i, titre: /vitr/i.test(i.mission || '') ? 'Diagnostic des façades vitrées' : 'Diagnostic des façades' }, sevDesc: st.settings.sevDesc, logo: () => loadImg(brandLogo()).catch(() => null), project: st.project, company: brandCompany(), levels: st.levels, facades: st.facades, list, face: c => faceName(c), typeOf: id => { const t = typeOf(id); return { ...t, label: cleanLabel(t.label) }; }, sevOf, kindLabel,
+  const i = st.info || {}; return { info: { ...i, titre: /vitr/i.test(i.mission || '') ? 'Diagnostic des façades vitrées' : 'Diagnostic des façades' }, sevDesc: st.settings.sevDesc, logo: () => loadImg(brandLogo()).catch(() => null), cover: () => i.cover ? loadImg(i.cover).catch(() => null) : null, project: st.project, company: brandCompany(), levels: st.levels, facades: st.facades, list, face: c => faceName(c), typeOf: id => { const t = typeOf(id); return { ...t, label: cleanLabel(t.label) }; }, sevOf, kindLabel,
     note: (f, L) => { const e = L.flatMap(o => o.disorders.filter(d => /^DSs/.test(d.id)).map(() => o.level)); return e.length ? `Dont ${e.length} désordres estimés au niveau ${[...new Set(e)].join(', ')}, non relevés sur place.` : ''; },
     docImg: (w, k) => { const d = st.docs[w][k]; return d ? loadImg(d.url).catch(() => null) : null; },
     photo: async id => {
